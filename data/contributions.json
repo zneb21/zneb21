@@ -1,11 +1,11 @@
 {
   "username": "zneb21",
-  "generated_at": "2026-11-29T20:30:07Z",
+  "generated_at": "2026-11-30T08:20:24Z",
   "range": {
-    "start": "2025-11-30",
-    "end": "2026-11-29"
+    "start": "2025-12-01",
+    "end": "2026-11-30"
   },
-  "total_contributions": 702,
+  "total_contributions": 703,
   "active_days": 94,
   "avg_per_active_day": 7.5,
   "current_streak": {
@@ -23,10 +23,6 @@
     "count": 65
   },
   "monthly": [
-    {
-      "month": "2025-11",
-      "total": 0
-    },
     {
       "month": "2025-12",
       "total": 43
@@ -73,15 +69,10 @@
     },
     {
       "month": "2026-11",
-      "total": 317
+      "total": 318
     }
   ],
   "days": [
-    {
-      "date": "2025-11-30",
-      "count": 0,
-      "level": 0
-    },
     {
       "date": "2025-12-01",
       "count": 0,
@@ -1899,8 +1890,13 @@
     },
     {
       "date": "2026-11-29",
-      "count": 1,
+      "count": 2,
       "level": 1
+    },
+    {
+      "date": "2026-11-30",
+      "count": 0,
+      "level": 0
     }
   ]
 }
