@@ -224,7 +224,7 @@ def save_gif(frames, palette, box, path, scale=SCALE):
         image.putpalette(flat)
         images.append(image)
     if "assets" in Path(path).parts:  # a still for visitors who ask for less motion
-        images[0].save(Path(path).with_suffix(".png"), optimize=True)
+        images[0].copy().save(Path(path).with_suffix(".png"), optimize=True)
     with open(path, "wb") as file:
         for chunk in GifImagePlugin.getheader(images[0], info={"loop": 0, "duration": FRAME_MS, "background": 0})[0]:
             file.write(chunk)
