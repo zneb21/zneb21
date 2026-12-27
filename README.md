@@ -1,45 +1,13 @@
-<div align="center">
+<p align="center"><a href="https://github.com/zneb21?tab=repositories"><img src="./assets/street/roofs.gif" width="70%" align="top" alt="Tin roofs in downtown Iloilo. One has ZNEB painted across it."></a><a href="https://github.com/Mist10148/ShuttleSense"><img src="./assets/street/shuttlesense.gif" width="30%" align="top" alt="Two people playing badminton on a rooftop court while a camera records. Opens ShuttleSense."></a><a href="https://github.com/joshuavillamora/ResQ"><img src="./assets/street/resq.gif" width="40%" align="top" alt="A ResQ fire truck parked beside the Jaro belfry. Opens ResQ."></a><a href="https://zneb21.github.io/cafe_pos/"><img src="./assets/street/cafe-nahum.gif" width="35%" align="top" alt="Café Nahum under the blue arches of an old corner building. Opens the café's register app."></a><a href="https://github.com/Mist10148/Lugarithm"><img src="./assets/street/lugarithm.gif" width="25%" align="top" alt="The road by the river, where a jeepney marked Lugarithm drives past. Opens Lugarithm."></a><img src="./assets/street/plaza.gif" width="60%" align="top" alt="Kids kicking a ball in the plaza."><a href="https://zneb21.github.io/claynotes/"><img src="./assets/street/claynotes.gif" width="40%" align="top" alt="An otter floating on its back, reading. Opens Claynotes."></a><img src="./assets/street/river.gif" width="100%" align="top" alt="A river with one lily pad for each day I made a contribution this year. My yearly total and best streak are painted on the river wall."></p>
 
-<h3><code>zneb21@github ~ $ ./contributions.sh</code></h3>
-<img src="./contrib-heatmap.svg?v=39137722826-1" width="860" alt="Zneb's GitHub contribution graph — auto-refreshed every six hours" />
+I'm Zneb. I study computer science at West Visayas State University, and this is my version of Iloilo. The shops, the truck, the jeepney and the otter are all projects, so click around.
 
-<br><br>
+**[Claynotes](https://zneb21.github.io/claynotes/)** makes notes, quizzes and flashcards out of your own files, right on your device. The otter shows you how it works. ([code](https://github.com/zneb21/claynotes))
 
-<h3><code>zneb21@github ~ $ whoami</code></h3>
+**[Café Nahum POS](https://zneb21.github.io/cafe_pos/)** is a register for a café with one tablet, bad internet and a booklet of handwritten receipts. After each sale it shows what to write down. ([code](https://github.com/zneb21/cafe_pos))
 
-<table>
-<tr>
-<td valign="top"><img src="./zneb-ascii.svg" width="420" alt="Zneb Delariman — ASCII portrait" /></td>
-<td valign="top"><img src="./stats.svg?v=39137722826-1" width="420" alt="Zneb's GitHub streak and contribution stats — auto-refreshed every six hours" /></td>
-</tr>
-</table>
+**[ShuttleSense](https://github.com/Mist10148/ShuttleSense)** watches badminton videos, tracks the shuttlecock and tells players what to fix. **[ResQ](https://github.com/joshuavillamora/ResQ)** lets people report an emergency by tapping icons. **[Lugarithm](https://github.com/Mist10148/Lugarithm)** is a jeepney road trip that teaches you to code. I made these three with friends.
 
-<br><br>
+Each lily pad in the river is a day I made a contribution. The ones in bloom were my busiest.
 
-<h3><code>zneb21@github ~ $ stack --list</code></h3>
-
-<p>
-  <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" alt="HTML5">
-  <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" alt="CSS3">
-  <img src="https://img.shields.io/badge/C++-00599C?style=flat-square&logo=cplusplus&logoColor=white" alt="C++">
-  <img src="https://img.shields.io/badge/Java-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java">
-  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=111111" alt="JavaScript">
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
-</p>
-
-<h3><code>zneb21@github ~ $ ./links.sh</code></h3>
-
-<p><b>Full-Stack Web Developer · Data Scientist · ML Engineer</b></p>
-
-[![GitHub](https://img.shields.io/badge/GitHub-zneb21-0d1117?style=for-the-badge&logo=github&logoColor=white)](https://github.com/zneb21)
-[![Facebook](https://img.shields.io/badge/Facebook-zneb.delariman-1877F2?style=for-the-badge&logo=facebook&logoColor=white)](https://www.facebook.com/zneb.delariman/)
-[![Instagram](https://img.shields.io/badge/Instagram-nebnebz-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://instagram.com/nebnebz)
-[![Email](https://img.shields.io/badge/Email-contact-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:znebdelariman@gmail.com)
-
-<br>
-
-<p>Building useful software, exploring data, and learning in public.</p>
-
-</div>
+[Email](mailto:znebdelariman@gmail.com) · [Instagram](https://instagram.com/nebnebz) · [Facebook](https://www.facebook.com/zneb.delariman/)
