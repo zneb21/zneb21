@@ -1,6 +1,6 @@
 name: Update profile art
 
-# Repaints the river wall and lily pads once a week.
+# Repaints the lily pads and the contributions street once a week.
 
 "on":
   schedule:
@@ -37,7 +37,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/street data/contributions.json
+          git add assets/street assets/page data/contributions.json
           git diff --cached --quiet && exit 0
           git commit -m "chore(profile): repaint contributions"
           git push
