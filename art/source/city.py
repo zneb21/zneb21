@@ -646,7 +646,7 @@ def board(x, y):
     sign("CLAYNOTES", box(x, y, -0.42, 2.45, 0.08, 0.52, "2c3b4a"), (1, 0, 1), (x + 0.13, y, 0.02))
 
 
-def paraw(x, y, z):
+def paraw(x, y, z, sail=None):
     e = bpy.data.objects.new("pw", None)
     S.collection.objects.link(e)
     e.location = (x, y, z)
@@ -687,6 +687,9 @@ def paraw(x, y, z):
             e,
         )
     person(-1.0, 0, 0.2, "5f9c8c", sit=True, rot=-math.pi / 2, parent=e, s=0.9)
+    if sail:  # cross the river once per loop, trailing a wake
+        boxes([(-2.6, 0.1, 0.02, 0.8, 0.06, 0.01), (-3.3, -0.25, 0.02, 1.1, 0.06, 0.01), (-4.3, 0.3, 0.02, 0.7, 0.06, 0.01)], "d9ece9", e)
+        ANIM.append(lambda t: setattr(e.location, "x", sail[0] + (sail[1] - sail[0]) * t / N))
     ANIM.append(
         lambda t: (
             setattr(e.location, "z", z + 0.06 * math.sin(math.tau * t / N + 1)),
@@ -772,7 +775,7 @@ def dog(x, y, rot, c):
 
 
 def plaza():
-    for x in (-15.5, -11.6, -4.95, 3.2, 9.8):
+    for x in (-15.5, -11.6, -4.95, 4.7, 12.6):
         lamp(x, -4.9 if x > -6 else -4.35)
     for x, r in ((-10.4, 0), (-13.2, 0), (-16.0, 0)):
         bench(x, 1.25, r)
@@ -823,7 +826,7 @@ def plaza():
         L = [mesh("wg", [(-0.08, 0, 0.06), (0.12, 0, 0.06), (0.04, sd * 0.5, 0.06)], [(0, 1, 2)], "fbfbf4", e) for sd in (-1, 1)]
         ANIM.append(
             lambda t, e=e, L=L, i=i: (
-                setattr(e, "location", (-24 + 40 * ((t / N + 0.3) % 1) - (i % 3) * 0.9, -20.5 - (i - 2) * 0.8, 1.6 + (i % 2) * 0.3)),
+                setattr(e, "location", (-24 + 40 * ((t / N + 0.3) % 1) - (i % 3) * 0.9, -23 - (i - 2) * 0.8, 1.6 + (i % 2) * 0.3)),
                 [setattr(w.rotation_euler, "x", (1 if k else -1) * 0.7 * math.sin(math.tau * t / N * 6 + i)) for k, w in enumerate(L)],
             )
         )
@@ -861,32 +864,27 @@ def build():
         (-17, 3, 1.2),
     ):
         tree(x, y, 0.1, s)
-    for x in (-7.5, -1.6, 7.2, 12.6):
+    for x in (-7.5, -1.6, 2.9, 14.2):
         palm(x, -5.6, 0.1, 2.7 + (x % 1))
     otter(-1.6, -8.8, -0.8)
     board(0.9, -8.5)
-    paraw(6.4, -9.2, -0.86)
-    paraw(-8.5, -24, -0.86)
+    paraw(2.4, -13.4, -0.86)
+    paraw(0, -26.5, -0.86, sail=(-25.5, -3.5))
     truck(-3.5, 4.6, math.pi / 2)
     j = jeepney()
 
-    def drive(t):  # down the side street, left at the corner, along the river
-        R, x0, y0, top = 1.6, -1.9, -3.6, 21.0
-        a = top - (y0 + R)
-        c = R * math.pi / 2
-        b = 20.0
-        s = ((t / N + 0.3) % 1) * (a + c + b)
-        if s < a:
-            x, y, r = x0, top - s, -math.pi / 2
-        elif s < a + c:
-            k = (s - a) / R
-            x, y, r = x0 + R - R * math.cos(k), y0 + R - R * math.sin(k), k - math.pi / 2
-        else:
-            x, y, r = x0 + R + s - a - c, y0, 0
-        j.location = (x, y, 0)
-        j.rotation_euler.z = r
+    # GitHub starts every GIF at its own moment, so nothing that moves may cross a tile edge.
+    # The jeepney waits at its stop with the engine running; the travelling is done on the river.
+    def idle(t):
+        j.location = (8.7, -3.6, 0.03 * (t % 2))
+        j.rotation_euler.x = 0.012 * math.sin(math.tau * t / N * 6)
 
-    ANIM.append(drive)
+    ANIM.append(idle)
+    caller = person(10.5, -5.0, 0.12, "4c93b4", rot=math.pi)
+    ANIM.append(lambda t: setattr(caller.location, "z", 0.12 + 0.22 * abs(math.sin(math.tau * t / N * 3))))
+    for x, c in ((11.1, "c98f86"), (11.6, "5f9c8c")):
+        person(x, -5.0, 0.12, c, rot=math.pi)
+
     # street life
     people = [
         (-0.5, -0.5, "c98f86", 2.3, None),
@@ -1004,9 +1002,6 @@ def shoot(t):
     for k, (ob, at, col, down) in SIGNS.items():
         v = world_to_camera_view(S, S.camera, ob.parent.matrix_world @ at if ob.parent else at)
         o[k] = [round(v.x * RX), round((1 - v.y) * RY), col, down]
-        if k == "LUGARITHM":
-            r = ob.parent.rotation_euler.z
-            o[k][3] = True if r < -1.5 else False if r > -0.3 else None
     json.dump(o, open(f"{OUT}/s{t:02d}.json", "w"))
     S.render.engine = "CYCLES"
     S.render.filepath = f"{OUT}/c{t:02d}.png"
