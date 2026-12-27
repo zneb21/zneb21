@@ -1,7 +1,7 @@
-"""Paint a year of contributions onto the animated street and cut it into README tiles.
+"""Paint a year of contributions onto the page.
 
-The street itself is prerendered (art/street.gif). This script adds the two things that
-change: the totals on the river wall and one lily pad per active day.
+The street is prerendered (art/street.gif). This script adds what changes: the totals on the
+river wall, one lily pad per active day, and the contributions panel (panels.py).
 
     python scripts/render_profile.py            fetch contributions, then render
     python scripts/render_profile.py --offline  render from data/contributions.json
@@ -19,9 +19,12 @@ from pathlib import Path
 import numpy as np
 from PIL import GifImagePlugin, Image, ImageSequence
 
+import panels
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "contributions.json"
 OUT = ROOT / "assets" / "street"
+PAGE = ROOT / "assets" / "page"
 USER = os.environ.get("GH_PROFILE_USER", "zneb21")
 SCALE = 2
 FRAME_MS = 90
@@ -33,9 +36,9 @@ TILES = {
     "resq": (0, 140, 256, 300),
     "cafe-nahum": (256, 140, 480, 300),
     "lugarithm": (480, 140, 640, 300),
-    "plaza": (0, 300, 384, 400),
-    "claynotes": (384, 300, 640, 400),
-    "river": (0, 400, 640, 620),
+    "plaza": (0, 300, 384, 420),
+    "claynotes": (384, 300, 640, 420),
+    "river": (0, 420, 640, 620),
 }
 
 GLYPHS = {
@@ -165,7 +168,8 @@ class Painter:
                 self.put(frame, x + 1, y, "7db4c8")
                 continue
             level = 1 + sum(count > cut for cut in cuts)
-            y += math.sin(math.tau * (t / total_frames * 2 + week * 0.05 + day * 0.1)) > 0.7
+            if abs(y - TILES["river"][1]) > 7:  # tiles play out of step, so nothing moves on an edge
+                y += math.sin(math.tau * (t / total_frames * 2 + week * 0.05 + day * 0.1)) > 0.7
             self.pad(frame, x, y, level)
 
     def pad(self, frame, x, y, level):
@@ -252,6 +256,12 @@ def main():
     for name, box in TILES.items():
         save_gif(frames, palette, box, OUT / f"{name}.gif")
         print(f"{name}.gif {(OUT / f'{name}.gif').stat().st_size // 1024} KB")
+    PAGE.mkdir(parents=True, exist_ok=True)
+    for name, phone in (("contributions", False), ("contributions-phone", True)):
+        street = [panels.contributions(days, t, phone) for t in range(panels.FRAMES)]
+        height, width = street[0].shape
+        save_gif(street, palette, (0, 0, width, height), PAGE / f"{name}.gif")
+        print(f"{name}.gif {(PAGE / f'{name}.gif').stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":
