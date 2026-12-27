@@ -1,0 +1,4 @@
+# Blender frames, rebuilt by art/source/city.py
+art/source/r/
+__pycache__/
+preview-*.html
