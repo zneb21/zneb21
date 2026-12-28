@@ -368,85 +368,61 @@ def tree(frame, x, ground, t):
             rect(frame, x + dx + sway - w, ground + dy + yy, 2 * w, 1, color)
 
 
-FROG = """
-..oo...oo..
-.owko.owko.
-.oggggggggo
-oggggggggggo
-oglllllllggo
-.oggggggggo.
-oggo.ll.oggo
-.oo......oo.
-"""
-FROG_INK = {"o": "33614f", "g": "65a07a", "l": "bcd6ae", "w": PAPER, "k": INK}
+LEAVES = (("477f64", "65a07a"), ("65a07a", "8fbd92"), ("8fbd92", "bcd6ae"), ("bcd6ae", PAPER))
 
 
-def frog(frame, x, y, t):
-    """Sits on the newest pad. Blinks twice a loop and hops once."""
-    hop = round(16 * math.sin(math.pi * (t - 40) / 8)) if 40 < t < 48 else 0
-    blink = t % 30 in (12, 13)
-    for j, row in enumerate(FROG.split()):
-        for i, cell in enumerate(row):
-            if cell != ".":
-                color = "65a07a" if blink and cell in "wk" else FROG_INK[cell]
-                rect(frame, x - 18 + i * 3, y - 24 - hop + j * 3, 3, 3, color)
+def day_pad(frame, x, y, level, bright=False):
+    """One square of the graph. Level 0 is an empty day; the busiest days are in flower."""
+    if level == 0:
+        rect(frame, x + 3, y + 3, 12, 11, "2f769f")
+        rect(frame, x + 2, y + 5, 14, 7, "2f769f")
+        return
+    fill, light = LEAVES[level - 1]
+    for inset, top, height in ((5, 0, 17), (3, 1, 15), (1, 3, 11), (0, 5, 7)):
+        rect(frame, x + inset, y + top, 18 - 2 * inset, height, fill)
+    rect(frame, x + 5, y, 8, 2, light)
+    rect(frame, x + 3, y + 2, 3, 2, light)
+    for k in range(4):  # the notch
+        rect(frame, x + 17 - 2 * k, y + 8 - (3 - k) // 2, 2, 4 - k, "245a80")
+    if level == 4:
+        rect(frame, x + 3, y + 6, 11, 5, "d98f6c" if bright else "c9665f")
+        rect(frame, x + 6, y + 3, 5, 11, "d98f6c" if bright else "c9665f")
+        rect(frame, x + 7, y + 7, 3, 3, PAPER)
 
 
-def big_pad(frame, x, y, w, count, level, t):
-    """One recent day, large enough to carry its count."""
-    h = w * 0.56
-    fill, light = (("65a07a", "8fbd92"), ("65a07a", "8fbd92"), ("8fbd92", "bcd6ae"), ("8fbd92", "bcd6ae"))[level]
-    top, left = int(y - h), int(x - w)
-    j, i = np.mgrid[top : int(y + h), left : int(x + w)]
-    inside = (0 <= j) & (j < frame.shape[0]) & (0 <= i) & (i < frame.shape[1])
-    j, i = j[inside], i[inside]
-
-    def oval(dy=0, grow=0):
-        return ((i - x) / (w / 2 + grow)) ** 2 + ((j - y - dy) / (h / 2 + grow * 0.56)) ** 2 <= 1
-
-    ring = 5 + 5 * (t % 30) / 30  # a ripple spreads from each pad
-    leaf = oval() & ~((i - x > w * 0.3) & (abs(j - y + h * 0.12) < (i - x - w * 0.3) * 0.5))
-    for part, color in (
-        (oval(0, ring) & ~oval(0, ring - 2), "7db4c8"),
-        (oval(5), "245a80"),
-        (leaf, "33614f"),
-        (leaf & oval(-3), fill),
-        (leaf & oval(-3) & ~oval(3), light),
-    ):
-        frame[j[part], i[part]] = INDEX[color]
-    if level == 3:  # the busiest days flower
-        fx, fy = round(x - w * 0.36), round(y - h * 0.42)
-        for dx, dy, pw, ph, color in (
-            (-10, -3, 20, 8, "c9aca2"),
-            (-7, -8, 14, 11, PAPER),
-            (-10, -5, 5, 6, PAPER),
-            (5, -5, 5, 6, PAPER),
-            (-2, -5, 4, 5, "ecc09a"),
-        ):
-            rect(frame, fx + dx, fy + dy, pw, ph, color)
-    text(frame, x, y - 9, str(count), INK, align="center")
-
-
-def recent_days(frame, days, top, m, t, phone):
-    """The latest days up close: the busier the day, the bigger its lily pad."""
-    dates = sorted(days)[-7 if phone else -14 :]
-    text(frame, m, top + 18, "The last 7 days" if phone else "The last two weeks", PAPER)
-    last = dt.date.fromisoformat(dates[-1])
-    text(frame, frame.shape[1] - m, top + 18, f"Updated {last:%b} {last.day}", "d6dfdb", align="right")
-    cuts, most = busy_cuts(days), max(days.values())
-    pitch = (frame.shape[1] - 2 * m) / len(dates)
-    for i, date in enumerate(dates):
-        x, y, count = round(m + pitch * (i + 0.5)), top + 98, days[date]
-        if count:
-            y += round(1.5 * math.sin(math.tau * (t / FRAMES * 2 + i * 0.13)))
-            w = 46 + 32 * math.log1p(count) / math.log1p(most)
-            big_pad(frame, x, y, w, count, sum(count > cut for cut in cuts), t + i * 7)
-            if i == len(dates) - 1:
-                frog(frame, x + 12, y - w * 0.56 / 2 + 1, t)
-        else:  # a day off leaves only a ripple
-            rect(frame, x - 9, y, 18, 2, "7db4c8")
-            rect(frame, x - 4, y + 5, 8, 2, "7db4c8")
-        text(frame, x, top + 138, f"{dt.date.fromisoformat(date):%a}", PAPER, align="center")
+def graph(frame, days, top, m, t, phone):
+    """The contribution graph, afloat: a column for each week, a lily pad for each active day."""
+    dates = [dt.date.fromisoformat(date) for date in sorted(days)]
+    sunday = dates[0] - dt.timedelta((dates[0].weekday() + 1) % 7)
+    weeks = (dates[-1] - sunday).days // 7 + 1
+    shown = min(weeks, 26 if phone else 53)
+    pitch, row = 22 if phone else 21, 20
+    left, y0 = frame.shape[1] - m - shown * pitch + 3, top + 94
+    text(frame, m, top + 18, "The last 6 months" if phone else "The last year, day by day", PAPER)
+    text(frame, frame.shape[1] - m, top + 18, f"Updated {dates[-1]:%b} {dates[-1].day}", "d6dfdb", align="right")
+    if not phone:
+        for day, name in ((1, "Mon"), (3, "Wed"), (5, "Fri")):
+            text(frame, m, y0 + day * row, name, "d6dfdb")
+    cuts = busy_cuts(days)
+    for date in dates:
+        week, day = divmod((date - sunday).days, 7)
+        week -= weeks - shown
+        if week < 0:
+            continue
+        x, y, count = left + week * pitch, y0 + day * row, days[date.isoformat()]
+        if date.day == 1 and week <= shown - 2:
+            text(frame, x, top + 60, f"{date:%b}", "d6dfdb")
+        level = 1 + sum(count > cut for cut in cuts) if count else 0
+        wave = (t / FRAMES * 2 - week * 0.05 - day * 0.03) % 1  # a slow swell lifts the pads in turn
+        day_pad(frame, x, y - (level > 0 and wave < 0.18), level, wave < 0.18)
+    y = y0 + 7 * row + 16
+    text(frame, m, y, "Each lily pad is a day.", PAPER)
+    x = frame.shape[1] - m - width("More", BODY)
+    text(frame, x, y, "More", "d6dfdb")
+    for level in range(4, -1, -1):
+        x -= 24
+        day_pad(frame, x - 4, y, level)
+    text(frame, x - 14, y, "Less", "d6dfdb", align="right")
 
 
 def card(w, h, color):
@@ -549,11 +525,11 @@ def contributions(days, t, phone=False):
     total, active = sum(days.values()), sorted(v for v in days.values() if v)
     busiest = max(days, key=days.get)
     day = dt.date.fromisoformat(busiest)
-    W, H = (640, 1090) if phone else (1280, 960)
+    W, H = (640, 1200) if phone else (1280, 1070)
     m = 28 if phone else 48
     sky = "eef2ec"
     frame = blank(W, H, sky)
-    ground = H - 240
+    ground = H - 350
 
     # what the year adds up to: a board for the total, a card for each fact
     gap, h = (16, 184) if phone else (20, 184)
@@ -573,11 +549,8 @@ def contributions(days, t, phone=False):
     rect(frame, 0, ground - 48, W, 92, "bccac9")
     rect(frame, 0, ground + 40, W, 5, PAPER)
     rect(frame, 0, ground + 45, W, 12, "82979f")
-    rect(frame, 0, ground + 57, W, H, "4c93b4")
-    for i in range(10 if phone else 18):
-        a, b = int((i * 0.618 % 1) * W), ground + 108 + int((i * 0.755 % 1) * 70)
-        rect(frame, a, b, 6 + 8 * (0.5 + 0.5 * math.sin(math.tau * (t / FRAMES + i * 0.23))), 2, "7db4c8")
-    recent_days(frame, days, ground + 57, m, t, phone)
+    rect(frame, 0, ground + 57, W, H, "245a80")
+    graph(frame, days, ground + 57, m, t, phone)
 
     # one lot per month: a floor for each active day
     pitch = (W - 2 * (m - 12)) / len(months)
