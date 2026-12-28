@@ -1,6 +1,6 @@
-"""Turn the Blender frames into pixel art and save the parts scripts/render_profile.py needs.
+"""Turn the Blender frames of the street into pixel art.
 
-blender -b -P art/source/city.py -- all 0 48
+blender -b -P art/source/city.py -- all 0 60
 python art/source/bake.py
 """
 
@@ -15,51 +15,9 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 ART = HERE.parent
 sys.path.insert(0, str(ART.parent / "scripts"))
-from render_profile import save_gif
+from panels import SCENE, rounded, save_gif  # noqa: E402
 
-PAL = [
-    "1f2a36",
-    "2c3b4a",
-    "3b4d5e",
-    "4e6373",
-    "667d8b",
-    "82979f",
-    "9fb1b5",
-    "bccac9",
-    "d6dfdb",
-    "eef2ec",
-    "fbfbf4",  # ink to paper
-    "1c3f5c",
-    "245a80",
-    "2f769f",
-    "4c93b4",
-    "7db4c8",
-    "a9d0d6",  # arcade blue
-    "1d4f55",
-    "2a6a70",
-    "3a8790",
-    "5ba4a8",
-    "8cc3c2",  # river
-    "24473f",
-    "33614f",
-    "477f64",
-    "65a07a",
-    "8fbd92",
-    "bcd6ae",  # leaves
-    "4d3a42",
-    "6e4e54",
-    "8c6664",
-    "ab8580",
-    "c9aca2",  # brick
-    "7b3338",
-    "a8474a",
-    "c9665f",
-    "d98f6c",
-    "ecc09a",
-    "6b5f59",
-    "93857a",
-    "b8ab9c",
-]
+PAL = SCENE
 P = np.array([[int(h[i : i + 2], 16) for i in (0, 2, 4)] for h in PAL], float)
 
 
@@ -74,19 +32,69 @@ PL = lab(P)
 
 
 def snap(a):
-    L = lab(a.reshape(-1, 3))
+    """The nearest palette colour for every pixel, worked out once per distinct colour."""
+    flat = np.clip(np.rint(a.reshape(-1, 3)), 0, 255).astype(np.int64)
+    keys, inverse = np.unique((flat[:, 0] << 16) + (flat[:, 1] << 8) + flat[:, 2], return_inverse=True)
+    L = lab(np.stack([keys >> 16, (keys >> 8) & 255, keys & 255], 1).astype(float))
     L[:, 0] = np.clip((L[:, 0] - 0.5) * 1.16 + 0.485, 0, 1)
-    out = np.empty(len(L), int)
     W = np.array([1, 1.35, 1.35])
+    out = np.empty(len(L), int)
     for i in range(0, len(L), 20000):
         out[i : i + 20000] = (((L[i : i + 20000, None] - PL[None]) * W) ** 2).sum(2).argmin(1)
-    return out.reshape(a.shape[:2])
+    return out[inverse].reshape(a.shape[:-1])
+
+
+def shift(a, dy, dx):
+    return np.roll(a, (dy, dx), (0, 1))
+
+
+def soften(a, ids, reach=2, tones=26):
+    """Average the grain away inside each object, without crossing its edge or a shadow's edge."""
+    a = a.astype(np.float32)
+    total, weight, light = a.copy(), np.ones(ids.shape, np.float32), a.mean(2)
+    H, W = ids.shape
+    for dy in range(reach + 1):
+        for dx in range(-reach, reach + 1):
+            if (dy, dx) <= (0, 0):
+                continue  # each pair of pixels is compared once and counted both ways
+            here = (slice(0, H - dy), slice(max(0, -dx), W - max(0, dx)))
+            there = (slice(dy, H), slice(max(0, dx), W - max(0, -dx)))
+            near = (ids[here] == ids[there]) & (abs(light[here] - light[there]) < tones)
+            weight[here] += near
+            weight[there] += near
+            mask = near[..., None]
+            total[here] += a[there] * mask
+            total[there] += a[here] * mask
+    return total / weight[..., None]
+
+
+def despeckle(q, ids, rounds=3):
+    """Repaint pixels that have almost no neighbour of their own colour in the same object."""
+    steps = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx]
+    H, W = q.shape
+    for _ in range(rounds):
+        kin = np.zeros(q.shape, np.int8)
+        for step in steps:
+            kin += (shift(q, *step) == q) & (shift(ids, *step) == ids)
+        ys, xs = np.nonzero(kin <= 2)
+        near = np.stack(
+            [np.where(ids[(ys - dy) % H, (xs - dx) % W] == ids[ys, xs], q[(ys - dy) % H, (xs - dx) % W], -1) for dy, dx in steps]
+        )
+        votes = (near[:, None] == near[None]).sum(0) * (near >= 0)
+        best = votes.argmax(0)
+        pick = np.arange(len(ys))
+        change = votes[best, pick] >= 4
+        q = q.copy()
+        q[ys[change], xs[change]] = near[best, pick][change]
+    return q
 
 
 def convert(c, i):
     a = np.asarray(Image.open(c).convert("RGB")).astype(float)
     d = np.asarray(Image.open(i).convert("RGB")).astype(int)
-    down = np.zeros(d.shape[:2], bool)
+    ids = (d[..., 0] << 16) + (d[..., 1] << 8) + d[..., 2]
+    a = soften(a, ids)
+    down = np.zeros(ids.shape, bool)
     right = down.copy()
     down[:-1] = abs(d[1:] - d[:-1]).sum(2) > 6
     right[:, :-1] = abs(d[:, 1:] - d[:, :-1]).sum(2) > 6
@@ -97,8 +105,10 @@ def convert(c, i):
     tr = np.zeros_like(g)
     tr[:, :-1] = abs(g[:, 1:] - g[:, :-1])
     e = (down & (td > 16)) | (right & (tr > 16))
+    q = despeckle(snap(a), ids)
     a[e] *= 0.74
-    return snap(a)
+    q[e] = snap(a[e][None])[0]
+    return q
 
 
 I = {h: i for i, h in enumerate(PAL)}
@@ -148,10 +158,6 @@ F = {
 INK = {"CAFE NAHUM": "fbfbf4", "SHUTTLESENSE": "245a80", "LUGARITHM": "1f2a36", "RESQ": "a8474a", "CLAYNOTES": "fbfbf4"}
 
 
-def width(s, k=1):
-    return sum(len(F[c][0]) + 1 for c in s) * k - k
-
-
 def iso_text(q, ids, s, x, y, col, ink, down=False, k=1):
     """Lettering that follows a wall: two pixels along, one pixel up (or down). Only lands on that wall."""
     x0 = x
@@ -169,35 +175,45 @@ def iso_text(q, ids, s, x, y, col, ink, down=False, k=1):
     return x
 
 
+FRAMES = 60
+RIPPLES = ((160, 102, 234), (227, 234, 126), (194, 239, 92), (200, 232, 254))  # their colours in the ID pass
+CROP = {"street": (0, 0, 1280, 1060), "street-phone": (300, 40, 1260, 1040)}
+
+
 def one(t):
     q = convert(HERE / f"r/c{t:02d}.png", HERE / f"r/i{t:02d}.png")
     ids = np.asarray(Image.open(HERE / f"r/i{t:02d}.png").convert("RGB")).astype(int)
-    for k, (x, y, col, down) in json.load(open(HERE / f"r/s{t:02d}.json")).items():
-        if k != "WALL" and down is not None:
-            iso_text(q, ids, k, x, y, np.array(col), INK[k], down)
-    return q.astype(np.uint8), (abs(ids - np.array([0, 255, 0])) < 12).all(2)
+    for key, (x, y, col, down) in json.loads((HERE / f"r/s{t:02d}.json").read_text()).items():
+        word = key.rstrip("0123456789")
+        if word in INK and down is not None:
+            iso_text(q, ids, word, x, y, np.array(col), INK[word], down, 2)
+    for ripple in RIPPLES:  # hollow out the discs under the fish, so they read as rings
+        disc = abs(ids - np.array(ripple)).sum(2) < 4
+        inner = disc.copy()
+        for step in ((3, 0), (-3, 0), (0, 5), (0, -5)):
+            inner &= shift(disc, *step)
+        q[inner] = I["4c93b4"]
+    return q.astype(np.uint8)
+
+
+def steady(frames, tolerance=0.13):
+    """Still pixels should not shimmer: snap small wobbles to each pixel's usual colour."""
+    q = np.stack(frames)
+    most, usual = np.zeros(q.shape[1:], np.uint8), np.zeros(q.shape[1:], np.uint8)
+    for k in np.unique(q):
+        count = (q == k).sum(0).astype(np.uint8)
+        more = count > most
+        most[more], usual[more] = count[more], k
+    gap = np.eye(256, dtype=bool)  # brand colours and see-through pixels only match themselves
+    gap[: len(PL), : len(PL)] = np.sqrt(((PL[:, None] - PL[None]) ** 2).sum(2)) < tolerance
+    settled = most >= len(q) * 0.55
+    return [np.where(settled & gap[f, usual], usual, f) for f in q]
 
 
 if __name__ == "__main__":
-    with ProcessPoolExecutor(6) as ex:
-        R = list(ex.map(one, range(48)))
-    # A pixel whose object never changes should not shimmer: snap small palette wobbles to its usual value.
-    Q = np.stack([q for q, _ in R])
-    n = len(PL)
-    cnt = np.zeros((n,) + Q.shape[1:], np.uint8)
-    for k in range(n):
-        cnt[k] = (Q == k).sum(0)
-    mode = cnt.argmax(0).astype(np.uint8)
-    D = np.sqrt(((PL[:, None] - PL[None]) ** 2).sum(2))
-    ids = np.stack([np.asarray(Image.open(HERE / f"r/i{t:02d}.png").convert("RGB")) for t in range(48)])
-    same = (ids == np.median(ids[::5], 0).astype(np.uint8)).all(3)
-    fix = same & (D[Q, mode[None]] < 0.13)
-    print("steadied %.2f%% of pixels" % ((fix & (Q != mode)).mean() * 100))
-    Q = np.where(fix, mode[None], Q)
-    R = [(Q[i], R[i][1]) for i in range(48)]
-    pal = [[int(v) for v in c] for c in P]
-    json.dump(pal, open(ART / "palette.json", "w"))
-    save_gif([q for q, _ in R], pal, (0, 0, 640, 620), ART / "street.gif", scale=1)
-    Image.fromarray((np.all([m for _, m in R], 0) * 255).astype("uint8")).save(ART / "wall.png")
-    d = [(R[i][0] != R[(i + 1) % 48][0]).mean() * 100 for i in range(48)]
-    print("px changing per frame %%: median %.2f max %.2f loop seam %.2f" % (sorted(d)[24], max(d), d[-1]))
+    with ProcessPoolExecutor(3) as pool:
+        frames = steady(list(pool.map(one, range(FRAMES))))
+    for name, (x0, y0, x1, y1) in CROP.items():
+        out = ART.parent / "assets" / "page" / f"{name}.gif"
+        save_gif([rounded(f[y0:y1, x0:x1].copy()) for f in frames], out)
+        print(out.name, out.stat().st_size // 1024, "KB")
