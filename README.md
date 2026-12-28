@@ -3,7 +3,7 @@
 </p>
 
 <p>
-<a href="https://github.com/zneb21?tab=repositories"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/street-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/street.png"><source media="(max-width: 767px)" srcset="./assets/page/street-phone.gif"><img src="./assets/page/street.gif" width="100%" align="top" alt="A riverside street in Iloilo at midday. Jeepneys stop for passengers, joggers pass, children play in the plaza, and ZNEB is painted on the roof of the corner building. The quay wall shows my contributions this year and best streak, and each lily pad on the river is a day I contributed."></picture></a>
+<a href="https://github.com/zneb21?tab=repositories"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/street-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/street.png"><source media="(max-width: 767px)" srcset="./assets/page/street-phone.gif"><img src="./assets/page/street.gif" width="100%" align="top" alt="A riverside street in Iloilo where each project has its own place: a café for Cafe Nahum, a badminton court for ShuttleSense, a fire station for ResQ, a town hall for ProcureChain, jeepneys for Lugarithm and an otter on the river for Claynotes. A building site and a pier are saved for future projects. The quay wall shows my contributions this year and best streak, and each lily pad on the river is a day I contributed."></picture></a>
 </p>
 
 <h3><picture><source media="(max-width: 767px)" srcset="./assets/page/sign-contributions-phone.png"><img src="./assets/page/sign-contributions.png" width="100%" align="top" alt="Contributions"></picture></h3>
