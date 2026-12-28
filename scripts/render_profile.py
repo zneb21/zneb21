@@ -69,10 +69,16 @@ def main():
         summary = {"username": USER, "total": sum(days.values()), "longest_streak": panels.longest_streak(days), "days": days}
         DATA.write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8", newline="\n")
     PAGE.mkdir(parents=True, exist_ok=True)
-    for name, phone in (("contributions", False), ("contributions-phone", True)):
-        path = PAGE / f"{name}.gif"
-        panels.save_gif([panels.contributions(days, t, phone) for t in range(panels.FRAMES)], path)
-        print(f"{path.name} {path.stat().st_size // 1024} KB")
+    base = panels.load_street(ROOT / "art" / "street.gif")
+    for name, phone in (("", False), ("-phone", True)):
+        save(f"street{name}", [panels.street(frame, days, t, phone) for t, frame in enumerate(base)])
+        save(f"contributions{name}", [panels.contributions(days, t, phone) for t in range(panels.FRAMES)])
+
+
+def save(name, frames):
+    path = PAGE / f"{name}.gif"
+    panels.save_gif(frames, path)
+    print(f"{path.name} {path.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":

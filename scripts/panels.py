@@ -123,10 +123,11 @@ def margin(frame, left=0, top=0, right=0, bottom=0):
     return np.pad(frame, ((top, bottom), (left, right)), constant_values=CLEAR)
 
 
-def save_gif(frames, path):
+def save_gif(frames, path, still=True):
     """Store each frame as only the pixels that changed, and a still for visitors who ask for less motion."""
     flat = [int(color[i : i + 2], 16) for color in PALETTE for i in (0, 2, 4)]
-    flat += [0] * (768 - len(flat))
+    flat += [0] * (3 * WATER - len(flat))
+    flat = flat * 4  # marked colours look like the plain ones
     images, previous = [], None
     for frame in frames:
         delta = frame if previous is None else np.where(frame == previous, CLEAR, frame)
@@ -134,7 +135,8 @@ def save_gif(frames, path):
         image = Image.fromarray(delta.astype(np.uint8)).convert("P")
         image.putpalette(flat)
         images.append(image)
-    images[0].copy().save(Path(path).with_suffix(".png"), optimize=True, transparency=CLEAR)
+    if still:
+        images[0].copy().save(Path(path).with_suffix(".png"), optimize=True, transparency=CLEAR)
     with open(path, "wb") as file:
         for chunk in GifImagePlugin.getheader(images[0].copy(), info={"loop": 0, "duration": FRAME_MS, "background": CLEAR})[0]:
             file.write(chunk)
@@ -143,6 +145,151 @@ def save_gif(frames, path):
             for chunk in GifImagePlugin.getdata(image, duration=FRAME_MS, disposal=1, transparency=CLEAR):
                 file.write(chunk)
         file.write(b";")
+
+
+# the riverside street
+
+WATER, WALL = 64, 128  # added to a colour in art/street.gif to say what the pixel belongs to
+GLYPHS = {
+    c: r.split()
+    for c, r in {
+        "A": "010 101 111 101 101",
+        "B": "110 101 110 101 110",
+        "C": "011 100 100 100 011",
+        "D": "110 101 101 101 110",
+        "E": "111 100 110 100 111",
+        "F": "111 100 110 100 100",
+        "G": "011 100 101 101 011",
+        "H": "101 101 111 101 101",
+        "I": "1 1 1 1 1",
+        "J": "001 001 001 101 010",
+        "K": "101 101 110 101 101",
+        "L": "100 100 100 100 111",
+        "M": "10001 11011 10101 10001 10001",
+        "N": "1001 1101 1011 1001 1001",
+        "O": "010 101 101 101 010",
+        "P": "110 101 110 100 100",
+        "Q": "010 101 101 111 011",
+        "R": "110 101 110 101 101",
+        "S": "011 100 010 001 110",
+        "T": "111 010 010 010 010",
+        "U": "101 101 101 101 111",
+        "V": "101 101 101 101 010",
+        "W": "10001 10001 10101 11011 10001",
+        "Y": "101 101 010 010 010",
+        "X": "101 101 010 101 101",
+        "Z": "111 001 010 100 111",
+        "0": "111 101 101 101 111",
+        "1": "01 11 01 01 01",
+        "2": "110 001 010 100 111",
+        "3": "110 001 010 001 110",
+        "4": "101 101 111 001 001",
+        "5": "111 100 110 001 110",
+        "6": "111 100 111 101 111",
+        "7": "111 001 010 010 010",
+        "8": "111 101 111 101 111",
+        "9": "111 101 111 001 111",
+        ",": "00 00 00 00 01 10",
+        " ": "00 00 00 00 00",
+    }.items()
+}
+LILIES = ((12, 6, "65a07a", "8fbd92"), (17, 9, "65a07a", "8fbd92"), (22, 11, "8fbd92", "bcd6ae"), (27, 14, "8fbd92", "bcd6ae"))
+STREET = {"street": (0, 0, 1280, 1240), "street-phone": (240, 60, 1280, 1240)}
+
+
+def load_street(path):
+    """The animated street without any numbers on it, and where its water and wall are."""
+    GifImagePlugin.LOADING_STRATEGY = GifImagePlugin.LoadingStrategy.RGB_AFTER_DIFFERENT_PALETTE_ONLY
+    with Image.open(path) as image:
+        frames = []
+        for t in range(image.n_frames):
+            image.seek(t)
+            frames.append(np.asarray(image).copy())
+    return frames
+
+
+def wall_text(frame, wall, value, x, y, color, size):
+    """Lettering that climbs with the quay wall, two pixels along for one up."""
+    start = x
+    for char in value:
+        rows = GLYPHS[char]
+        for j, row in enumerate(rows):
+            for i, bit in enumerate(row):
+                for a in range(size * (bit == "1")):
+                    px = x + i * size + a
+                    top = y + j * size - (px - start) // 2
+                    spot = np.s_[max(0, top) : max(0, top + size), px]
+                    if 0 <= px < frame.shape[1]:
+                        frame[spot][wall[spot]] = INDEX[color]
+        x += (len(rows[0]) + 1) * size
+    return x
+
+
+def text_width(value, size):
+    return sum((len(GLYPHS[char][0]) + 1) * size for char in value) - size
+
+
+def lily(frame, water, x, y, level):
+    """One day on the river. It only covers open water, so boats and fish pass over it."""
+    w, h, fill, light = LILIES[level]
+    top, left = y - h, x - w
+    j, i = np.mgrid[top : y + h + 3, left : x + w + 1]
+    inside = (0 <= j) & (j < frame.shape[0]) & (0 <= i) & (i < frame.shape[1])
+    j, i = j[inside], i[inside]
+    dx, dy = (i - x) / (w / 2), (j - y) / (h / 2)
+    leaf = dx**2 + dy**2 <= 1
+    leaf &= ~((dx > 0.1) & (abs(dy - 0.1) < dx * 0.32))  # the notch
+    rim = leaf & (dx**2 + ((j + 1.5 - y) / (h / 2)) ** 2 > 1)
+    shade = dx**2 + ((j - 3 - y) / (h / 2)) ** 2 <= 1
+    glow = leaf & (dx**2 + ((j - 1.2 - y) / (h / 2)) ** 2 > 1)
+    for part, color in ((shade, "2f769f"), (leaf, fill), (glow, light), (rim, "477f64")):
+        part = part & water[j, i]
+        frame[j[part], i[part]] = INDEX[color]
+    if level == 3:  # the busiest days flower
+        for petal, color in (((0, -4, 13, 5), "c9aca2"), ((0, -5, 9, 6), PAPER), ((0, -5, 3, 2), "ecc09a")):
+            px, py, pw, ph = petal
+            part = ((i - x - px) / (pw / 2)) ** 2 + ((j - y - py) / (ph / 2)) ** 2 <= 1
+            part &= water[j, i]
+            frame[j[part], i[part]] = INDEX[color]
+
+
+def street(base, days, t, phone=False):
+    """The year on the riverside: its totals along the wall, a lily pad on the water for each active day."""
+    zone, frame = base & 0xC0, base & 0x3F
+    water, wall = zone == WATER, zone == WALL
+    total, streak = sum(days.values()), longest_streak(days)
+    if phone:
+        size, middle = 6, 760
+        words = (f"{total:,} CONTRIBUTIONS", f"{streak} DAY STREAK")
+    else:
+        size, middle = 5, 660
+        words = (f"{total:,} CONTRIBUTIONS THIS YEAR", f"BEST STREAK {streak} DAY{'S' * (streak != 1)}")
+    x = middle - (sum(text_width(word, size) for word in words) + 44) // 2
+    for word, color in zip(words, ("245a80", "a8474a")):
+        wall_text(frame, wall, word, x, 900 - (x - 400) // 2 - size * 5 // 2, color, size)
+        x += text_width(word, size) + 44
+
+    # 53 weeks along the river, 7 days across it
+    dates = sorted(days)
+    offset = (dt.date.fromisoformat(dates[0]).weekday() + 1) % 7
+    cuts = busy_cuts(days)
+    cells = [(*divmod(n + offset, 7), date) for n, date in enumerate(dates)]
+    for week, day, date in sorted(cells, key=lambda cell: (cell[1] - cell[0], cell[1])):
+        x, y = 256 + week * 14 + day * 24, 1140 - week * 7 + day * 12
+        if days[date]:
+            bob = math.sin(math.tau * (t / FRAMES * 2 + week * 0.05 + day * 0.1)) > 0.6
+            lily(frame, water, x, y + bob, sum(days[date] > cut for cut in cuts))
+        else:
+            dot = np.s_[y : y + 2, x : x + 3]
+            frame[dot][water[dot]] = INDEX["7db4c8"]
+    x0, y0, x1, y1 = STREET["street-phone" if phone else "street"]
+    return rounded(frame[y0:y1, x0:x1].copy())
+
+
+def busy_cuts(days):
+    """The counts that separate a quiet day from a busier one, for the four sizes of lily pad."""
+    active = sorted(count for count in days.values() if count)
+    return [active[int(len(active) * share)] for share in (0.4, 0.7, 0.88)] if active else []
 
 
 # the contributions street
@@ -372,7 +519,7 @@ def contributions(days, t, phone=False):
     floors = [sum(count > 0 for _, count in month) for month in months]
     most = max(1, *floors)
     storey = max(11, min(20, (260 if phone else 276) // most))
-    cuts = [active[int(len(active) * share)] for share in (0.4, 0.7, 0.88)] if active else []
+    cuts = busy_cuts(days)
     for i, month in enumerate(months):
         cx = round(m - 12 + pitch * (i + 0.5))
         if floors[i]:
