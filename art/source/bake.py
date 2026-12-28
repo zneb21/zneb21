@@ -15,7 +15,7 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 ART = HERE.parent
 sys.path.insert(0, str(ART.parent / "scripts"))
-from panels import SCENE, rounded, save_gif  # noqa: E402
+from panels import GLYPHS, SCENE, WALL, WATER, save_gif  # noqa: E402
 
 PAL = SCENE
 P = np.array([[int(h[i : i + 2], 16) for i in (0, 2, 4)] for h in PAL], float)
@@ -112,49 +112,6 @@ def convert(c, i):
 
 
 I = {h: i for i, h in enumerate(PAL)}
-F = {
-    c: r.split()
-    for c, r in {
-        "A": "010 101 111 101 101",
-        "B": "110 101 110 101 110",
-        "C": "011 100 100 100 011",
-        "D": "110 101 101 101 110",
-        "E": "111 100 110 100 111",
-        "F": "111 100 110 100 100",
-        "G": "011 100 101 101 011",
-        "H": "101 101 111 101 101",
-        "I": "1 1 1 1 1",
-        "J": "001 001 001 101 010",
-        "K": "101 101 110 101 101",
-        "L": "100 100 100 100 111",
-        "M": "10001 11011 10101 10001 10001",
-        "N": "1001 1101 1011 1001 1001",
-        "O": "010 101 101 101 010",
-        "P": "110 101 110 100 100",
-        "Q": "010 101 101 111 011",
-        "R": "110 101 110 101 101",
-        "S": "011 100 010 001 110",
-        "T": "111 010 010 010 010",
-        "U": "101 101 101 101 111",
-        "V": "101 101 101 101 010",
-        "W": "10001 10001 10101 11011 10001",
-        "Y": "101 101 010 010 010",
-        "X": "101 101 010 101 101",
-        "Z": "111 001 010 100 111",
-        "0": "111 101 101 101 111",
-        "1": "01 11 01 01 01",
-        "2": "110 001 010 100 111",
-        "3": "110 001 010 001 110",
-        "4": "101 101 111 001 001",
-        "5": "111 100 110 001 110",
-        "6": "111 100 111 101 111",
-        "7": "111 001 010 010 010",
-        "8": "111 101 111 101 111",
-        "9": "111 101 111 001 111",
-        ",": "0 0 0 1 1",
-        " ": "00 00 00 00 00",
-    }.items()
-}
 INK = {"CAFE NAHUM": "fbfbf4", "SHUTTLESENSE": "245a80", "LUGARITHM": "1f2a36", "RESQ": "a8474a", "CLAYNOTES": "fbfbf4"}
 
 
@@ -162,7 +119,7 @@ def iso_text(q, ids, s, x, y, col, ink, down=False, k=1):
     """Lettering that follows a wall: two pixels along, one pixel up (or down). Only lands on that wall."""
     x0 = x
     for ch in s:
-        for j, row in enumerate(F[ch]):
+        for j, row in enumerate(GLYPHS[ch]):
             for i, b in enumerate(row):
                 if b == "1":
                     for a in range(k):
@@ -171,13 +128,13 @@ def iso_text(q, ids, s, x, y, col, ink, down=False, k=1):
                             yy = y + j * k + c + (((xx if k > 1 else x) - x0) // 2) * (1 if down else -1)
                             if 0 <= xx < q.shape[1] and 0 <= yy < q.shape[0] and (abs(ids[yy, xx] - col) < 12).all():
                                 q[yy, xx] = I[ink]
-        x += (len(F[ch][0]) + 1) * k
+        x += (len(GLYPHS[ch][0]) + 1) * k
     return x
 
 
 FRAMES = 60
 RIPPLES = ((160, 102, 234), (227, 234, 126), (194, 239, 92), (200, 232, 254))  # their colours in the ID pass
-CROP = {"street": (0, 0, 1280, 1060), "street-phone": (300, 40, 1260, 1040)}
+WATER_ID, WALL_ID = (163, 228, 6), (0, 255, 0)
 
 
 def one(t):
@@ -193,7 +150,10 @@ def one(t):
         for step in ((3, 0), (-3, 0), (0, 5), (0, -5)):
             inner &= shift(disc, *step)
         q[inner] = I["4c93b4"]
-    return q.astype(np.uint8)
+    zone = np.zeros(q.shape, np.uint8)
+    zone[abs(ids - np.array(WATER_ID)).sum(2) < 4] = WATER
+    zone[abs(ids - np.array(WALL_ID)).sum(2) < 4] = WALL
+    return q.astype(np.uint8), zone
 
 
 def steady(frames, tolerance=0.13):
@@ -212,8 +172,8 @@ def steady(frames, tolerance=0.13):
 
 if __name__ == "__main__":
     with ProcessPoolExecutor(3) as pool:
-        frames = steady(list(pool.map(one, range(FRAMES))))
-    for name, (x0, y0, x1, y1) in CROP.items():
-        out = ART.parent / "assets" / "page" / f"{name}.gif"
-        save_gif([rounded(f[y0:y1, x0:x1].copy()) for f in frames], out)
-        print(out.name, out.stat().st_size // 1024, "KB")
+        frames, zones = zip(*pool.map(one, range(FRAMES)))
+    # The base the refresh paints on: water and wall pixels carry a marker on top of their colour.
+    out = ART / "street.gif"
+    save_gif([frame + zone for frame, zone in zip(steady(frames), zones)], out, still=False)
+    print(out.name, out.stat().st_size // 1024, "KB")
