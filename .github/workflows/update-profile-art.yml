@@ -1,11 +1,13 @@
 name: Update profile art
 
-# Repaints the lily pads and the contributions street once a week.
+# Repaints the contributions street every six hours, on every push to main, or on demand.
 
 "on":
   schedule:
-    - cron: "17 18 * * 0" # Monday, 02:17 in Iloilo
+    - cron: "17 */6 * * *"
   workflow_dispatch: {}
+  push:
+    branches: [main]
 
 permissions:
   contents: write
@@ -37,7 +39,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/street assets/page data/contributions.json
+          git add assets/page data/contributions.json
           git diff --cached --quiet && exit 0
           git commit -m "chore(profile): repaint contributions"
           git push
