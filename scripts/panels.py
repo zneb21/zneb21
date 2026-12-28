@@ -1,4 +1,7 @@
-"""Lettering and the contributions street. Everything is drawn as palette indexes, so no pixel is ever blended."""
+"""Drawing tools for the page, and the contributions panel.
+
+Pictures are arrays of palette indexes, so no pixel is ever blended. Index 255 is see-through.
+"""
 
 import datetime as dt
 import json
@@ -7,14 +10,21 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import GifImagePlugin, Image, ImageDraw, ImageFont
 
 ART = Path(__file__).resolve().parent.parent / "art"
-PALETTE = json.loads((ART / "palette.json").read_text())
-INDEX = {"%02x%02x%02x" % tuple(color): i for i, color in enumerate(PALETTE)}
-FRAMES = 24
+COLORS = json.loads((ART / "palette.json").read_text())
+SCENE, PALETTE = COLORS["scene"], COLORS["scene"] + COLORS["brands"]
+INDEX = {color: i for i, color in enumerate(PALETTE)}
+CLEAR = 255
+FRAME_MS = 90
+FRAMES = 60
 
-BODY, HEAD, HUGE = ("Jersey10", 16), ("Jersey15", 32), ("Jersey25", 75)
+INK, PAPER = "1f2a36", "fbfbf4"
+BODY, TITLE = ("Jersey10", 32), ("Jersey15", 64)
+
+
+# drawing
 
 
 @lru_cache(None)
@@ -26,48 +36,37 @@ def width(string, face=BODY):
     return round(font(*face).getlength(string))
 
 
-def blank(w, h, color):
-    return np.full((h, w), INDEX[color], np.uint8)
+def blank(w, h, color=None):
+    return np.full((h, w), CLEAR if color is None else INDEX[color], np.uint8)
 
 
 def rect(frame, x, y, w, h, color):
-    x, y = round(x), round(y)
+    x, y, w, h = round(x), round(y), round(w), round(h)
     frame[max(0, y) : max(0, y + h), max(0, x) : max(0, x + w)] = INDEX[color]
 
 
 def text(frame, x, y, string, color, face=BODY, align="left"):
-    """y is the top of the capitals."""
+    """y is the top of the capitals. Returns the x where the text ends."""
     f = font(*face)
     w = width(string, face)
     x = round(x - (w if align == "right" else w / 2 if align == "center" else 0))
     top = f.getbbox("H")[1]
-    mask = Image.new("1", (w + 8, face[1] * 2))
+    mask = Image.new("1", (w + 16, face[1] * 2))
     draw = ImageDraw.Draw(mask)
     draw.fontmode = "1"
-    draw.text((2, face[1] // 2 - top), string, font=f, fill=1)
-    m = np.asarray(mask)
-    x0, y0 = x - 2, y - face[1] // 2
-    ys, xs = np.nonzero(m)
-    ys, xs = ys + y0, xs + x0
+    draw.text((4, face[1] // 2 - top), string, font=f, fill=1)
+    ys, xs = np.nonzero(np.asarray(mask))
+    ys, xs = ys + y - face[1] // 2, xs + x - 4
     keep = (ys >= 0) & (ys < frame.shape[0]) & (xs >= 0) & (xs < frame.shape[1])
     frame[ys[keep], xs[keep]] = INDEX[color]
     return x + w
 
 
-def number(frame, x, y, string, color):
-    """Centred small figures, set one pixel looser so 115 does not close up."""
-    x = round(x - (sum(width(c) for c in string) + len(string) - 1) / 2)
+def number(frame, x, y, string, color, face=BODY):
+    """Centred small figures, set a little looser so 115 does not close up."""
+    x = round(x - (sum(width(c, face) for c in string) + 2 * len(string) - 2) / 2)
     for char in string:
-        x = text(frame, x, y, char, color) + 1
-
-
-def wrap(string, limit, face=BODY):
-    """Break into as few lines as fit, then even them out so no word is left alone."""
-    lines = fill(string, limit, face)
-    while limit > 40 and len(fill(string, limit - 4, face)) == len(lines):
-        limit -= 4
-        lines = fill(string, limit, face)
-    return lines
+        x = text(frame, x, y, char, color, face) + 2
 
 
 def fill(string, limit, face=BODY):
@@ -81,11 +80,27 @@ def fill(string, limit, face=BODY):
     return lines
 
 
+def wrap(string, limit, face=BODY):
+    """Break into as few lines as fit, then even them out so no word is left alone."""
+    lines = fill(string, limit, face)
+    while limit > 80 and len(fill(string, limit - 8, face)) == len(lines):
+        limit -= 8
+        lines = fill(string, limit, face)
+    return lines
+
+
+def paragraph(frame, x, y, string, limit, color, face=BODY, leading=32):
+    for line in wrap(string, limit, face):
+        text(frame, x, y, line, color, face)
+        y += leading
+    return y
+
+
 def prompt(frame, x, y, command, color, dim, t=0):
-    x = text(frame, x, y, "zneb21@github ~ $ ", dim) + 1
+    x = text(frame, x, y, "zneb21@github ~ $ ", dim) + 2
     x = text(frame, x, y, command, color)
     if t % 12 < 7:
-        rect(frame, x + 4, y - 1, 6, 11, color)
+        rect(frame, x + 8, y - 2, 12, 22, color)
 
 
 def poly(frame, points, color):
@@ -94,13 +109,58 @@ def poly(frame, points, color):
     frame[:] = np.asarray(image)
 
 
+def rounded(frame, step=4, color=CLEAR):
+    """Step the corners in, the way a pixel artist rounds a box."""
+    H, W = frame.shape
+    for row, cut in enumerate((5, 3, 2, 1, 1)):
+        for y in (slice(row * step, (row + 1) * step), slice(H - (row + 1) * step, H - row * step)):
+            frame[y, : cut * step] = color
+            frame[y, W - cut * step :] = color
+    return frame
+
+
+def margin(frame, left=0, top=0, right=0, bottom=0):
+    return np.pad(frame, ((top, bottom), (left, right)), constant_values=CLEAR)
+
+
+def save_gif(frames, path):
+    """Store each frame as only the pixels that changed, and a still for visitors who ask for less motion."""
+    flat = [int(color[i : i + 2], 16) for color in PALETTE for i in (0, 2, 4)]
+    flat += [0] * (768 - len(flat))
+    images, previous = [], None
+    for frame in frames:
+        delta = frame if previous is None else np.where(frame == previous, CLEAR, frame)
+        previous = frame
+        image = Image.fromarray(delta.astype(np.uint8)).convert("P")
+        image.putpalette(flat)
+        images.append(image)
+    images[0].copy().save(Path(path).with_suffix(".png"), optimize=True, transparency=CLEAR)
+    with open(path, "wb") as file:
+        for chunk in GifImagePlugin.getheader(images[0].copy(), info={"loop": 0, "duration": FRAME_MS, "background": CLEAR})[0]:
+            file.write(chunk)
+        file.write(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00")
+        for image in images:
+            for chunk in GifImagePlugin.getdata(image, duration=FRAME_MS, disposal=1, transparency=CLEAR):
+                file.write(chunk)
+        file.write(b";")
+
+
+# the contributions street
+
+
 def by_month(days):
     months = {}
     for date in sorted(days):
-        entry = months.setdefault(date[:7], [0, 0])
-        entry[0] += days[date] > 0
-        entry[1] += days[date]
-    return [(dt.date.fromisoformat(key + "-01").strftime("%b"), *value) for key, value in sorted(months.items())]
+        months.setdefault(date[:7], []).append((dt.date.fromisoformat(date), days[date]))
+    return list(months.values())
+
+
+def longest_streak(days):
+    run = best = 0
+    for date in sorted(days):
+        run = run + 1 if days[date] else 0
+        best = max(best, run)
+    return best
 
 
 # walls lit, walls in shade, sills, arcade lit, arcade in shade, roof lit, roof in shade
@@ -114,121 +174,241 @@ LOOKS = [
 
 
 def building(frame, cx, base, half, floors, storey, look, seed, t, crown):
-    """An isometric corner building. (cx, base) is the corner nearest to us."""
+    """An isometric corner building. (cx, base) is the corner nearest to us. Returns the y of its top."""
     lit, shade, sill, arcade, arcade_dark, roof, roof_dark = LOOKS[look]
-    H, W = frame.shape
-    tall = floors * storey + 3
-    slope = lambda dx: dx // 2
+    tall = floors * storey + 6
     for dx in range(half):
         for side in (-1, 1):
             x = cx - 1 - dx if side < 0 else cx + dx
-            if not 0 <= x < W:
+            if not 0 <= x < frame.shape[1]:
                 continue
-            foot = base - slope(dx)
-            wall_, ground = (lit, arcade) if side < 0 else (shade, arcade_dark)
-            frame[foot - tall : foot, x] = INDEX[wall_]
-            frame[foot - storey : foot, x] = INDEX[ground]
-            u = dx % 6
+            foot = base - dx // 2
+            frame[foot - tall : foot, x] = INDEX[lit if side < 0 else shade]
+            frame[foot - storey : foot, x] = INDEX[arcade if side < 0 else arcade_dark]
             for f in range(floors):
                 y = foot - f * storey
                 if f:
-                    frame[y - 1, x] = INDEX[sill if side < 0 else "9fb1b5" if look != 1 else "3a8790"]
-                if 1 <= u <= 3 and dx < half - 1:
-                    h = storey - 5
-                    glow = ((seed * 7 + f * 5 + dx // 6 * 3 + (side > 0) * 11) % 13) == (t // 6 + seed) % 4
-                    pane = "1f2a36" if f == 0 else "ecc09a" if glow else "3b4d5e" if side < 0 else "2c3b4a"
-                    frame[y - 3 - h : y - (3 if f else 0), x] = INDEX[pane]
-            frame[foot - tall - 1 : foot - tall + 1, x] = INDEX["fbfbf4" if side < 0 else "d6dfdb"]
-    frame[base - tall + 1 : base, cx] = INDEX[shade]
-    top, peak = base - tall - 1, half // 2 + (3 if half > 14 else 2)
-    e, back = half + 1, top - half
+                    frame[y - 2 : y, x] = INDEX[sill if side < 0 else "9fb1b5" if look != 1 else "3a8790"]
+                if 3 <= dx % 13 <= 9 and dx < half - 2:
+                    tall_pane = storey - 9
+                    glow = (seed * 7 + f * 5 + dx // 13 * 3 + (side > 0) * 11) % 13 == (t // 15 + seed) % 4
+                    pane = INK if f == 0 else "ecc09a" if glow else "3b4d5e" if side < 0 else "2c3b4a"
+                    frame[y - 5 - tall_pane : y - (5 if f else 0), x] = INDEX[pane]
+            frame[foot - tall - 3 : foot - tall + 1, x] = INDEX[PAPER if side < 0 else "d6dfdb"]
+    top, peak = base - tall - 2, half // 2 + 5
+    e, back = half + 3, top - half
     ridge = (cx, top - half // 2 - peak)
     poly(frame, [(cx, back), (cx - e, top - half // 2), ridge], roof)
     poly(frame, [(cx - e, top - half // 2), (cx - 1, top), ridge], roof)
     poly(frame, [(cx + e, top - half // 2), (cx, top), ridge], roof_dark)
+    x, y = ridge
     if crown:
-        x, y = ridge
-        rect(frame, x, y - 15, 1, 16, "2c3b4a")
-        for i in range(11):
-            lift = round(1.3 * math.sin(math.tau * (t / FRAMES * 2 - i * 0.1)) * i / 10)
-            rect(frame, x + 1 + i, y - 15 + lift, 1, 4, "2f769f")
-            rect(frame, x + 1 + i, y - 11 + lift, 1, 3, "c9665f")
-        y -= 15
-    else:
-        y = ridge[1]
+        rect(frame, x, y - 32, 2, 34, "2c3b4a")
+        for i in range(24):
+            lift = 2.6 * math.sin(math.tau * (t / FRAMES * 4 - i * 0.05)) * i / 24
+            rect(frame, x + 2 + i, y - 32 + lift, 1, 8, "2f769f")
+            rect(frame, x + 2 + i, y - 24 + lift, 1, 7, "c9665f")
+        y -= 32
     return y
+
+
+def tree(frame, x, ground, t):
+    rect(frame, x - 2, ground - 40, 4, 24, "6b5f59")
+    sway = round(1.4 * math.sin(math.tau * t / FRAMES))
+    for r, dx, dy, color in ((14, 0, -48, "477f64"), (11, -2, -53, "65a07a"), (6, -4, -57, "8fbd92")):
+        for yy in range(-r, r + 1):
+            w = (r * r - yy * yy) ** 0.5
+            rect(frame, x + dx + sway - w, ground + dy + yy, 2 * w, 1, color)
+
+
+PADS = (("477f64", 6, 4), ("65a07a", 8, 5), ("8fbd92", 10, 7), ("bcd6ae", 11, 8))
+
+
+def pad(frame, x, y, level):
+    """A lily pad for one day: bigger and brighter when busier, in flower on the busiest days."""
+    color, w, h = PADS[level]
+    for shade, drop in (("245a80", 2), (color, 0)):
+        for j in range(h):
+            half = round(w / 2 * (1 - ((j + 0.5) / h * 2 - 1) ** 2) ** 0.5)
+            rect(frame, x - half, y - h // 2 + j + drop, 2 * half, 1, shade)
+    if level == 3:
+        rect(frame, x - 2, y - 5, 5, 4, PAPER)
+        rect(frame, x, y - 4, 1, 2, "d98f6c")
+
+
+def card(w, h, color):
+    return rounded(blank(w, h, color), 3)
+
+
+def flip_board(value, label, w, h, t):
+    """A terminal's split-flap board. The digits riffle just before the loop ends, then settle."""
+    board = card(w, h, INK)
+    size, gap, comma = 74, 6, 26
+    x = (w - sum(comma if c == "," else size for c in value) - gap * (len(value) - 1)) // 2
+    for i, char in enumerate(value):
+        if char == ",":
+            rect(board, x + 8, 104, 10, 10, PAPER)
+            rect(board, x + 8, 114, 5, 7, PAPER)
+            x += comma + gap
+            continue
+        start = 34 + i * 3
+        turning = start <= t < start + 11
+        shown = str((int(char) + (t - start) * 3 + 1) % 10) if turning else char
+        rect(board, x, 22, size, 104, "3b4d5e")
+        rect(board, x, 22, size, 52, "4e6373")
+        text(board, x + size / 2, 36, shown, PAPER, ("Jersey15", 129), "center")
+        if turning and t % 2:  # a flap on its way down
+            rect(board, x, 62, size, 24, "667d8b")
+        rect(board, x, 73, size, 3, INK)
+        rect(board, x - 2, 68, 4, 13, "82979f")
+        rect(board, x + size - 2, 68, 4, 13, "82979f")
+        x += size + gap
+    text(board, w / 2, h - 46, label, "ecc09a", align="center")
+    return board
+
+
+def share_card(count, year, w, h, t):
+    """Active days, with a bar for how much of the year that is."""
+    tile = card(w, h, "33614f")
+    text(tile, 18, 24, str(count), PAPER, ("Jersey15", 86))
+    blocks = (w - 34) // 14
+    lit = max(1, round(blocks * count / year)) if count else 0
+    for i in range(blocks):
+        shine = i < lit and int(t / FRAMES * 2 * (lit + 6)) % (lit + 6) == i
+        rect(tile, 18 + i * 14, 96, 10, 24, PAPER if shine else "bcd6ae" if i < lit else "477f64")
+    text(tile, 18, h - 46, "active days", PAPER)
+    return tile
+
+
+def streak_card(streak, w, h, t):
+    """The longest run of days: one lantern each, up to twelve."""
+    tile = card(w, h, "a8474a")
+    text(tile, 18, 24, str(streak), PAPER, ("Jersey15", 86))
+    n = max(1, min(12, streak))
+    for x in range(w):
+        rect(tile, x, 92 + 10 * (1 - (2 * x / w - 1) ** 2), 1, 2, "4d3a42")
+    step = (w - 36) / n
+    for i in range(min(n, streak)):
+        cx = 18 + step * (i + 0.5)
+        y = 94 + 10 * (1 - (2 * cx / w - 1) ** 2)
+        cx += 1.6 * math.sin(math.tau * (t / FRAMES * 2 - i * 0.09))
+        bright = int(t / FRAMES * 2 * (n + 5)) % (n + 5) == i
+        half = min(6, step / 2 - 2)
+        rect(tile, cx - half + 2, y + 2, 2 * half - 4, 20, PAPER if bright else "ecc09a")
+        rect(tile, cx - half, y + 5, 2 * half, 14, PAPER if bright else "ecc09a")
+        rect(tile, cx - 1, y + 5, 2, 14, "d98f6c")
+        rect(tile, cx - 1, y + 22, 2, 5, "4d3a42")
+    text(tile, 18, h - 46, "days in a row", PAPER)
+    return tile
+
+
+def busiest_card(count, day, w, h, t):
+    """The busiest day, on a page from a tear-off calendar."""
+    tile = card(w, h, "245a80")
+    text(tile, 18, 24, str(count), PAPER, ("Jersey15", 72 if count > 99 and w < 200 else 86))
+    page_w = 54 if w < 200 else 64
+    x, y = w - page_w - 14, 24
+    rect(tile, x + 4, y + 5, page_w, 64, "1c3f5c")
+    rect(tile, x, y, page_w, 64, PAPER)
+    rect(tile, x, y, page_w, 24, "c9665f")
+    lift = max(0, 1 - abs(t - 50) / 5)  # the corner lifts in a draught
+    for i in range(round(6 + 12 * lift)):
+        rect(tile, x + page_w - round(6 + 12 * lift) + i, y + 63 - i, 20, 1, "245a80")
+        rect(tile, x + page_w - round(6 + 12 * lift), y + 63 - i, round(6 + 12 * lift) - i, 1, "bccac9")
+    text(tile, x + page_w / 2, y + 3, f"{day:%b}", PAPER, align="center")
+    text(tile, x + page_w / 2, y + 32, str(day.day), INK, ("Jersey15", 43), "center")
+    for i, (dx, dy) in enumerate(((26, 94), (60, 112), (94, 96))):
+        k = (t // 5 + i * 2) % 6
+        arm = (0, 2, 5, 7, 4, 1)[k]
+        rect(tile, dx - arm, dy, 2 * arm + 2, 2, "ecc09a")
+        rect(tile, dx, dy - arm, 2, 2 * arm + 2, "ecc09a")
+    text(tile, 18, h - 46, "in one day", PAPER)
+    return tile
+
+
+def paste(frame, art, x, y):
+    part = frame[y : y + art.shape[0], x : x + art.shape[1]]
+    part[art != CLEAR] = art[art != CLEAR]
 
 
 def contributions(days, t, phone=False):
     months = by_month(days)
-    total, active = sum(days.values()), sum(v > 0 for v in days.values())
-    run = best = 0
-    for date in sorted(days):
-        run = run + 1 if days[date] else 0
-        best = max(best, run)
-    peak = max(days, key=days.get)
-    peak_day = dt.date.fromisoformat(peak)
-    W, H = (320, 430) if phone else (640, 330)
-    sky, ink, soft = "eef2ec", "1f2a36", "4e6373"
+    total, active = sum(days.values()), sorted(v for v in days.values() if v)
+    busiest = max(days, key=days.get)
+    day = dt.date.fromisoformat(busiest)
+    last = dt.date.fromisoformat(max(days))
+    W, H = (640, 990) if phone else (1280, 940)
+    m = 28 if phone else 48
+    sky = "eef2ec"
     frame = blank(W, H, sky)
-    m = 14 if phone else 24
-    prompt(frame, m, m, "./contributions.sh", ink, soft, t)
-    text(frame, m - 2, m + 27, f"{total:,}", "245a80", HUGE)
-    text(frame, m, m + 85, "contributions in the last year", ink)
-    facts = [
-        (f"{active}", "active days"),
-        (f"{best}", "days, best streak"),
-        (f"{days[peak]}", f"on {peak_day:%b} {peak_day.day}, my busiest"),
-    ]
-    x, y = (m, m + 110) if phone else (260, m + 31)
-    for figure, label in facts:
-        text(frame, x, y, figure, "a8474a", HEAD)
-        if phone:
-            text(frame, m + 58, y + 8, label, ink)
-            y += 27
-        else:
-            text(frame, x + 1, y + 28, label, ink)
-            x += max(width(figure, HEAD), width(label)) + 22
+    ground = H - (150 if phone else 262)
 
-    # the street: thirteen lots, one floor per active day
-    ground = H - 44
-    for i in range(H - ground + 22):
-        rect(frame, 0, ground - 22 + i, W, 1, "bccac9" if i < 34 else "4c93b4")
-    rect(frame, 0, ground + 12, W, 2, "fbfbf4")
-    rect(frame, 0, ground + 14, W, 5, "82979f")
-    for i in range(26 if phone else 52):  # light on the water
-        a, b = (i * 97) % W, ground + 21 + (i * 37) % 22
-        rect(frame, a, b, 2 + round(3 * (0.5 + 0.5 * math.sin(math.tau * (t / FRAMES + i * 0.23)))), 1, "7db4c8")
-    pitch = (W - 2 * (m - 6)) / len(months)
-    half = int(pitch / 2) - (1 if phone else 5)
-    most = max(1, max(item[1] for item in months))
-    room = (ground - (m + 200)) if phone else 138
-    storey = max(5, min(10, room // most))
-    for i, (name, floors, count) in enumerate(months):
-        cx = round(m - 6 + pitch * (i + 0.5))
-        if floors:
-            y = building(frame, cx, ground, half, floors, storey, i % len(LOOKS), i, t, floors == most)
-            number(frame, cx, y - 14, f"{count:,}", ink)
+    # what the year adds up to: a board for the total, a card for each fact
+    gap, h = (16, 184) if phone else (20, 184)
+    board = W - 2 * m if phone else 452
+    side = (W - 2 * m - 2 * gap) // 3 if phone else (W - 2 * m - board - 3 * gap) // 3
+    paste(frame, flip_board(f"{total:,}", "contributions in the last year", board, h, t), m, m)
+    x, y = (m, m + h + gap) if phone else (m + board + gap, m)
+    for tile in (
+        share_card(len(active), len(days), side, h, t),
+        streak_card(longest_streak(days), side, h, t),
+        busiest_card(days[busiest], day, side, h, t),
+    ):
+        paste(frame, tile, x, y)
+        x += side + gap
+
+    # pavement, quay wall, river
+    rect(frame, 0, ground - 48, W, 92, "bccac9")
+    rect(frame, 0, ground + 40, W, 5, PAPER)
+    rect(frame, 0, ground + 45, W, 12, "82979f")
+    rect(frame, 0, ground + 57, W, H, "4c93b4")
+    for i in range(20 if phone else 40):
+        a, b = int((i * 0.618 % 1) * W), ground + 66 + int((i * 0.755 % 1) * (H - ground - (160 if phone else 126)))
+        rect(frame, a, b, 6 + 8 * (0.5 + 0.5 * math.sin(math.tau * (t / FRAMES + i * 0.23))), 2, "7db4c8")
+
+    # one lot per month: a floor for each active day, and under it a lily pad for each of those days
+    pitch = (W - 2 * (m - 12)) / len(months)
+    half = int(pitch / 2) - (2 if phone else 10)
+    floors = [sum(count > 0 for _, count in month) for month in months]
+    most = max(1, *floors)
+    storey = max(11, min(20, (260 if phone else 276) // most))
+    cuts = [active[int(len(active) * share)] for share in (0.4, 0.7, 0.88)] if active else []
+    for i, month in enumerate(months):
+        cx = round(m - 12 + pitch * (i + 0.5))
+        if floors[i]:
+            y = building(frame, cx, ground, half, floors[i], storey, i % len(LOOKS), i, t, floors[i] == most)
+            number(frame, cx, y - 26, f"{sum(count for _, count in month):,}", INK)
         else:  # a quiet month is an empty lot with a tree
             for dy in range(-half // 2, half // 2 + 1):
                 w = half - 2 * abs(dy)
                 rect(frame, cx - w, ground - half // 2 + dy, 2 * w, 1, "8fbd92")
-            rect(frame, cx, ground - half // 2 - 9, 2, 9, "6b5f59")
-            for r, dy, c in ((6, -13, "477f64"), (5, -15, "65a07a"), (3, -17, "8fbd92")):
-                for yy in range(-r, r + 1):
-                    w = round((r * r - yy * yy) ** 0.5)
-                    rect(frame, cx + 1 - w, ground - half // 2 + dy + yy, 2 * w, 1, c)
-        if not phone or i % 2 == 0 or i == len(months) - 1:
-            text(frame, cx, ground + 1, name, ink, align="center")
-    note = "Each floor is a day I contributed."
-    text(frame, W - m, m, note, soft, align="right") if not phone else text(frame, m, H - 16, note, "fbfbf4")
-    return frame
+            tree(frame, cx, ground - half // 2 + 14, t)
+        if not phone or i % 2 == 0:
+            text(frame, cx, ground + 10, f"{month[0][0]:%b}", INK, align="center")
+        if phone:
+            continue
+        first = month[0][0].replace(day=1)
+        offset = (first.weekday() + 1) % 7
+        for date, count in month:
+            row, column = divmod(date.day - 1 + offset, 7)
+            x, y = cx + (column - 3) * 12, ground + 80 + row * 16
+            if count:
+                bob = math.sin(math.tau * (t / FRAMES * 2 + date.day * 0.13)) > 0.6
+                pad(frame, x, y + bob, sum(count > cut for cut in cuts))
+            else:
+                rect(frame, x - 1, y, 2, 2, "7db4c8")
+    key = "Each floor is a day I contributed." if phone else "Each floor is a day I contributed. Bigger lily pads are busier days."
+    text(frame, m, H - (76 if phone else 44), key, PAPER)
+    stamp = f"Updated {last:%b} {last.day}"
+    text(frame, m if phone else W - m, H - 44, stamp, "d6dfdb", align="left" if phone else "right")
 
-
-if __name__ == "__main__":
-    import sys
-
-    days = json.loads((ART.parent / "data" / "contributions.json").read_text())["days"]
-    pal = np.array(PALETTE, np.uint8)
-    for size in (False, True):
-        Image.fromarray(pal[contributions(days, 3, size)]).save(f"{sys.argv[1]}/contrib-{'phone' if size else 'desk'}.png")
+    # three egrets cross the sky once per loop
+    for i in range(3):
+        x = (W + 200) * t / FRAMES - 100 - i * 34
+        y = ground - (470 if phone else 330) + (i % 2) * 16 + 6 * math.sin(math.tau * t / FRAMES * 2 + i)
+        wing = round(7 * math.sin(math.tau * t / FRAMES * 10 + i))
+        for k in range(10):
+            rect(frame, x - k, y - wing * k / 10, 1, 3, "9fb1b5")
+            rect(frame, x + k, y - wing * k / 10, 1, 3, "82979f")
+        rect(frame, x - 2, y, 9, 4, "82979f")
+    return rounded(frame)
