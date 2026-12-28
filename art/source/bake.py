@@ -112,7 +112,16 @@ def convert(c, i):
 
 
 I = {h: i for i, h in enumerate(PAL)}
-INK = {"CAFE NAHUM": "fbfbf4", "SHUTTLESENSE": "245a80", "LUGARITHM": "1f2a36", "RESQ": "a8474a", "CLAYNOTES": "fbfbf4"}
+INK = {
+    "CAFE NAHUM": "fbfbf4",
+    "SHUTTLESENSE": "245a80",
+    "LUGARITHM": "1f2a36",
+    "RESQ": "a8474a",
+    "CLAYNOTES": "fbfbf4",
+    "PROCURECHAIN": "245a80",
+    "NEXT PROJECT": "1f2a36",
+    "COMING SOON": "ecc09a",
+}
 
 
 def iso_text(q, ids, s, x, y, col, ink, down=False, k=1):
@@ -133,23 +142,22 @@ def iso_text(q, ids, s, x, y, col, ink, down=False, k=1):
 
 
 FRAMES = 60
-RIPPLES = ((160, 102, 234), (227, 234, 126), (194, 239, 92), (200, 232, 254))  # their colours in the ID pass
-WATER_ID, WALL_ID = (163, 228, 6), (0, 255, 0)
+RIPPLE_ID = (224, 160, 240)  # these are set in city.py
+WATER_ID, WALL_ID = (160, 224, 16), (0, 255, 0)
 
 
 def one(t):
     q = convert(HERE / f"r/c{t:02d}.png", HERE / f"r/i{t:02d}.png")
     ids = np.asarray(Image.open(HERE / f"r/i{t:02d}.png").convert("RGB")).astype(int)
-    for key, (x, y, col, down) in json.loads((HERE / f"r/s{t:02d}.json").read_text()).items():
+    for key, (x, y, col, down, scale) in json.loads((HERE / f"r/s{t:02d}.json").read_text()).items():
         word = key.rstrip("0123456789")
         if word in INK and down is not None:
-            iso_text(q, ids, word, x, y, np.array(col), INK[word], down, 2)
-    for ripple in RIPPLES:  # hollow out the discs under the fish, so they read as rings
-        disc = abs(ids - np.array(ripple)).sum(2) < 4
-        inner = disc.copy()
-        for step in ((3, 0), (-3, 0), (0, 5), (0, -5)):
-            inner &= shift(disc, *step)
-        q[inner] = I["4c93b4"]
+            iso_text(q, ids, word, x, y, np.array(col), INK[word], down, scale)
+    disc = abs(ids - np.array(RIPPLE_ID)).sum(2) < 5  # hollow out the discs under the fish, so they read as rings
+    inner = disc.copy()
+    for step in ((3, 0), (-3, 0), (0, 5), (0, -5)):
+        inner &= shift(disc, *step)
+    q[inner] = I["4c93b4"]
     zone = np.zeros(q.shape, np.uint8)
     zone[abs(ids - np.array(WATER_ID)).sum(2) < 4] = WATER
     zone[abs(ids - np.array(WALL_ID)).sum(2) < 4] = WALL

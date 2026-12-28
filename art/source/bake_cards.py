@@ -84,7 +84,7 @@ def scene(folder, t, field, shadow):
     q[floor] = INDEX[field]
     q[floor & (light < level * 0.72)] = INDEX[shadow]
     signs = json.loads((HERE / "r" / folder / f"s{t:02d}.json").read_text())
-    for key, (x, y, col, down) in signs.items():
+    for key, (x, y, col, down, _) in signs.items():
         word = key.rstrip("0123456789")
         if word in ("RESQ", "LUGARITHM") and down is not None:
             iso_text(q, ids, word, x, y, np.array(col), "a8474a" if word == "RESQ" else INK, down, 1 if "phone" in folder else 2)
