@@ -9,7 +9,7 @@
 <h3><picture><source media="(max-width: 767px)" srcset="./assets/page/sign-contributions-phone.png"><img src="./assets/page/sign-contributions.png" width="100%" align="top" alt="Contributions"></picture></h3>
 
 <p>
-<a href="https://github.com/zneb21"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/contributions-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/contributions.png"><source media="(max-width: 767px)" srcset="./assets/page/contributions-phone.gif"><img src="./assets/page/contributions.gif" width="100%" align="top" alt="My contributions in the last year as a street of buildings. Each building is a month and each floor is a day I contributed."></picture></a>
+<a href="https://github.com/zneb21"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/contributions-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/contributions.png"><source media="(max-width: 767px)" srcset="./assets/page/contributions-phone.gif"><img src="./assets/page/contributions.gif" width="100%" align="top" alt="My contributions in the last year as a street of buildings. Each building is a month and each floor is a day I contributed. Below, lily pads show how many contributions I made on each of the last days."></picture></a>
 </p>
 
 <h3><picture><source media="(max-width: 767px)" srcset="./assets/page/sign-projects-phone.png"><img src="./assets/page/sign-projects.png" width="100%" align="top" alt="Projects"></picture></h3>
