@@ -155,9 +155,19 @@ C = 1.7  # chamfer
 SIGNS = {}
 
 
-def sign(key, ob, col, at, down=False):
-    ob.color = (*col, 1)
-    SIGNS[key] = (ob, Vector(at), [int(c * 255) for c in col], down)
+SCALE = {}  # how many pixels each dot of a sign's lettering takes
+
+
+def ident(ob, *rgb):
+    """Give an object a known colour (0-255) in the ID pass."""
+    ob.color = [((c / 255 + 0.055) / 1.055) ** 2.4 if c > 10 else c / 255 / 12.92 for c in rgb] + [1]
+    return ob
+
+
+def sign(key, ob, col, at, down=False, scale=2):
+    ident(ob, *(round(c * 255) for c in col))
+    SIGNS[key] = (ob, Vector(at), [round(c * 255) for c in col], down)
+    SCALE[key] = scale
 
 
 def villanueva():
@@ -262,7 +272,7 @@ def villanueva():
         x += 6.2 * ce
     mesh("name", vs, fs, "fbfbf4")
     q0 = C + 1.55 * 2 + 0.15
-    sign("CAFE NAHUM", box(q0, -0.42, 2.32, 2.8, 0.08, 0.5, "24473f"), (1, 0, 0), (q0 + 0.12, -0.42, 2.72))
+    sign("CAFE NAHUM", box(q0 - 0.6, -0.42, 2.3, 4.15, 0.08, 0.66, "24473f"), (1, 0, 0), (q0 - 0.44, -0.42, 2.83), scale=3)
     # cafe: striped awning, chalkboard, tables outside the third bay of the right wing
     x0 = C + bay * 2
     for i in range(10):
@@ -522,7 +532,7 @@ def fish(x, y, late):
     f = joint(0, 0, 0, None)
     soft(ball(0, 0, 0, 0.2, "bccac9", 2, (1.3, 0.4, 0.55), f))
     mesh("t", [(-0.22, 0, 0), (-0.45, 0, 0.16), (-0.45, 0, -0.16)], [(0, 1, 2)], "82979f", f)
-    rings = [cyl(x + d, y, -0.846, 0.34, 0.34, 0.004, "7fbcbf", 18) for d in (-0.7, 0.7)]
+    rings = [ident(cyl(x + d, y, -0.846, 0.34, 0.34, 0.004, "7fbcbf", 18), 224, 160, 240) for d in (-0.7, 0.7)]
 
     def leap(t):
         u = ((t / N + late) % 1) * 5
@@ -703,7 +713,7 @@ def jeepney(body="c9d1d3", stripe="d9764a", st2="2f7f8c"):
     boxes([(-1.9, -0.5, 1.7, 1.0, 0.5, 0.24), (-0.6, -0.2, 1.7, 0.6, 0.6, 0.3)], "8a9a86", e)
     boxes([(-0.75, -0.55, 1.7, 0.5, 0.3, 0.2)], "4f7f96", e)
     sg = boxes([(-2.05, -0.66, 0.5, 3.3, 0.03, 0.47)], "f4f6f2", e)
-    sign("LUGARITHM", sg, (1, 1, 0), (-1.8, -0.66, 0.87))
+    sign(f"LUGARITHM{sum(k.startswith('LUGARITHM') for k in SIGNS)}", sg, (1, 1, 0), (-1.95, -0.66, 0.93), scale=3)
     for i in range(8):
         boxes([(-2.1 + i * 0.4, -0.64, 1.68, 0.04, 0.04, 0.14), (-2.1 + i * 0.4, 0.6, 1.68, 0.04, 0.04, 0.14)], "e8eef0", e)
     boxes([(-2.1, -0.64, 1.8, 2.85, 0.04, 0.04), (-2.1, 0.6, 1.8, 2.85, 0.04, 0.04)], "e8eef0", e)
@@ -797,7 +807,7 @@ def world():
     # river side: quay, steps, water
     box(-40, -6.4, -0.1, 90, 1.9, 0.22, "b7c0be")
     sign("WALL", box(-40, -6.55, -1.0, 90, 0.2, 1.18, "f3ead8"), (0, 1, 0), (-15.4, -6.55, 0.02))
-    box(-40, -60, -0.95, 90, 53.5, 0.1, "3f8590")
+    ident(box(-40, -60, -0.95, 90, 53.5, 0.1, "3f8590"), 160, 224, 16)
     for i in range(-20, 30):
         cyl(i * 0.9, -6.25, 0.12, 0.05, 0.05, 0.5, "e8ece8", 6)
     box(-40, -6.29, 0.56, 90, 0.07, 0.07, "e8ece8")
@@ -836,7 +846,7 @@ def court(x, y, w, d, h):
         box(x + 0.3 + i * 1.3, y - 0.04, 0.1, 0.95, 0.06, 1.7, "5a7f8c")
         [box(x + 0.32 + i * 1.3, y - 0.06, 0.3 + k * 0.25, 0.91, 0.03, 0.05, "4b6b7c") for k in range(6)]
         box(x + 0.35 + i * 1.3, y - 0.03, 2.4, 0.8, 0.05, 0.55, "4b6b7c")
-    sign("SHUTTLESENSE", box(x + 0.75, y - 0.12, 2.32, 3.3, 0.1, 0.56, "eef2ee"), (0, 0, 1), (x + 0.93, y - 0.12, 2.77))
+    sign("SHUTTLESENSE", box(x + 0.45, y - 0.14, 2.25, 4.8, 0.1, 0.68, "eef2ee"), (0, 0, 1), (x + 0.62, y - 0.14, 2.8), scale=3)
     z = h + 0.12
     box(x + 0.5, y + 0.6, z, w - 1, d - 1.2, 0.02, "3f8a7a")
     X0, X1, Y0, Y1 = x + 1.0, x + w - 1.0, y + 1.1, y + d - 1.1
@@ -918,9 +928,9 @@ def otter(x, y, z):
 
 
 def board(x, y):
-    for dx in (0.2, 2.2):
+    for dx in (0.2, 3.4):
         cyl(x + dx, y + 0.1, -1, 0.05, 0.05, 1.0, "93857a", 6)
-    sign("CLAYNOTES", box(x, y, -0.42, 2.45, 0.08, 0.52, "2c3b4a"), (1, 0, 1), (x + 0.13, y, 0.02))
+    sign("CLAYNOTES", box(x, y, -0.46, 3.7, 0.08, 0.66, "2c3b4a"), (1, 0, 1), (x + 0.16, y, 0.07), scale=3)
 
 
 def paraw(x, y, z, sail=None):
@@ -1054,7 +1064,7 @@ def dog(x, y, rot, c):
 def plaza():
     for x in (-15.5, -11.6, -4.95, 4.7, 12.6):
         lamp(x, -4.9 if x > -6 else -4.35)
-    for x, r in ((-10.4, 0), (-13.2, 0), (-16.0, 0)):
+    for x, r in ((-10.4, 0),):
         bench(x, 1.25, r)
     bench(-6.6, -1.6, -math.pi / 2)
     bed(-7.0, -3.5, 1.4, 1.0)
@@ -1062,7 +1072,7 @@ def plaza():
     bed(-16.8, -3.6, 2.8, 0.8)
     bed(-10.6, 0.1, 2.0, 0.6)
     bed(-6.7, 3.2, 0.9, 1.6)
-    for x, y, k in ((-14.4, -0.6, 1.05), (-17.6, 0.2, 1.2), (-9.3, -1.7, 0.95)):
+    for x, y, k in ((-9.3, -1.7, 0.95),):
         tree(x, y, 0.1, k)
     box(-12.6, -2.3, 0.16, 1.5, 1.1, 0.02, "fbfbf4")
     boxes([(-12.6 + i * 0.5, -2.3, 0.182, 0.25, 1.1, 0.004) for i in range(3)], "c9665f")
@@ -1072,8 +1082,6 @@ def plaza():
             (-12.9, -1.8, -0.1, "3f6fa8", -math.pi / 2),
             (-10.8, -1.6, -0.1, "ecc09a", math.pi / 2),
             (-10.4, 1.1, 0.16, "4f7f96", math.pi),
-            (-13.5, 1.1, 0.16, "c98f86", math.pi),
-            (-12.9, 1.1, 0.16, "5f9c8c", math.pi),
         )
     ):
         rest(person(x, y, z, c, sit=True, rot=a), i * 0.23)
@@ -1115,6 +1123,160 @@ def plaza():
         )
 
 
+def station(x, y):
+    """ResQ: a fire station with two bays, facing the side street."""
+    w, d, h, R = 4.6, 3.8, 3.15, "b9554f"
+    box(x, y, 0, w, d, h, "e4e9e6")
+    boxes([(x - 0.06, y - 0.06, 0, w, d + 0.12, 0.3), (x - 0.12, y - 0.12, h, w + 0.24, d + 0.24, 0.16)], R)
+    for b, open_ in ((0.25, 0.0), (2.05, 0.75)):  # one door is rolled halfway up
+        boxes(
+            [
+                (x - 0.08, y + b - 0.1, 0, 0.1, 0.1, 2.05),
+                (x - 0.08, y + b + 1.5, 0, 0.1, 0.1, 2.05),
+                (x - 0.08, y + b - 0.1, 1.95, 0.1, 1.7, 0.12),
+            ],
+            "fbfbf4",
+        )
+        box(x - 0.03, y + b, 0, 0.05, 1.5, 1.95, "2c3b4a")
+        for k in range(8):
+            z = open_ + k * 0.25
+            if z < 1.85:
+                box(x - 0.06, y + b, z + 0.02, 0.05, 1.5, 0.22, R if k % 2 else "c9665f")
+    sign("RESQ1", box(x - 0.16, y + 0.55, 2.2, 0.1, 2.7, 0.84, "fbfbf4"), (0, 1, 1), (x - 0.16, y + 2.94, 2.92), True, 4)
+    tx, ty = x + 0.15, y + 2.35  # the hose tower
+    box(tx, ty, h, 1.3, 1.3, 2.1, R)
+    boxes(
+        [(tx - 0.03, ty + 0.35, h + 0.5 + i * 0.7, 0.05, 0.6, 0.45) for i in range(2)]
+        + [(tx + 0.35, ty - 0.03, h + 0.5 + i * 0.7, 0.6, 0.05, 0.45) for i in range(2)],
+        "2c3b4a",
+    )
+    box(tx - 0.12, ty - 0.12, h + 2.1, 1.54, 1.54, 0.14, "fbfbf4")
+    beacon = ball(tx + 0.65, ty + 0.65, h + 2.36, 0.2, mat("e06058", emit=0.6), 2)
+    ANIM.append(lambda t: setattr(beacon, "scale", (1, 1, 1.2 if t % 10 < 5 else 0.7)))
+
+
+def flag(x, y, z, colors, late=0.0):
+    cyl(x, y, z, 0.035, 0.025, 1.0, "3a4a54", 6)
+    for i in range(3):
+        for k, c in enumerate(colors):
+            o = box(0.2 * i, 0, 0, 0.2, 0.02, 0.17, c, joint(x, y, z + 0.62 + 0.17 * k, None))
+            ANIM.append(lambda t, o=o, i=i: setattr(o.location, "z", 0.035 * i * swing(t, 4, late - i * 0.16)))
+
+
+def town_hall(x, y):
+    """ProcureChain: a small town hall in the plaza."""
+    w, d, ST = 4.75, 2.5, "f4f6f2"
+    for k in range(3):
+        box(x - 0.45 + k * 0.15, y - 0.45 + k * 0.15, 0.1 + k * 0.1, w + 0.9 - k * 0.3, d + 0.7 - k * 0.3, 0.1, "d6dfdb")
+    box(x + 0.35, y + 0.6, 0.4, w - 0.7, d - 0.7, 1.55, "c7d0d2")
+    boxes(
+        [(x + w / 2 - 0.35, y + 0.56, 0.4, 0.7, 0.06, 1.2)] + [(x + a, y + 0.56, 0.75, 0.45, 0.06, 0.7) for a in (0.75, w - 1.2)], "35607a"
+    )
+    for i in range(6):
+        cyl(x + 0.2 + i * (w - 0.4) / 5, y + 0.15, 0.4, 0.13, 0.11, 1.55, ST, 10)
+    for i in range(1, 3):
+        cyl(x + 0.2, y + 0.15 + i * 1.05, 0.4, 0.13, 0.11, 1.55, ST, 10)
+    sign("PROCURECHAIN", box(x - 0.02, y - 0.02, 1.95, w + 0.04, d, 0.66, ST), (1, 0.5, 0), (x + 0.2, y - 0.02, 2.49), scale=3)
+    z, o, top = 2.61, 0.15, 1.0
+    v = [
+        (x - o, y - o, z),
+        (x + w + o, y - o, z),
+        (x + w + o, y + d + o, z),
+        (x - o, y + d + o, z),
+        (x + w / 2, y - o, z + top),
+        (x + w / 2, y + d + o, z + top),
+    ]
+    mesh("ped", v[:2] + [v[4]], [(0, 1, 2)], ST)
+    mesh("rf", v, [(1, 2, 5, 4), (2, 3, 5), (3, 0, 4, 5), (0, 3, 2, 1)], "5fa3a0")
+    flag(x + w / 2, y + 0.2, z + top - 0.05, ("c9665f", "3f6fa8"))
+
+
+def helmet(p, c="ecc09a"):
+    head = RIG[p.name]["head"]
+    soft(ball(0, 0, 0.27, 0.2, c, 2, (1, 1, 0.7), head))
+    return p
+
+
+def site(x, y):
+    """The next project: a building going up behind the corner, with a crane at work."""
+    w, d = 4.7, 3.3
+    for z in (1.9, 3.8, 6.0):
+        box(x, y, z, w, d, 0.16, "b5c2c4")
+    boxes([(x + a, y + b, 0, 0.22, 0.22, 6.8) for a in (0.02, 1.5, 3.0, 4.46) for b in (0.02, 1.54, 3.06)], "a3adb0")
+    boxes(
+        [
+            (x + a + 0.05 + k * 0.08, y + b + 0.1, 6.8, 0.03, 0.03, 0.25)
+            for a in (0.02, 1.5, 3.0, 4.46)
+            for b in (0.02, 3.06)
+            for k in (0, 1)
+        ],
+        "8a6467",
+    )
+    box(x + 3.1, y + 0.05, 6.16, 1.4, 0.14, 0.5, "b98260")  # the first courses of brick
+    boxes([(x + 3.1 + k * 0.28 + (r % 2) * 0.14, y + 0.03, 6.18 + r * 0.12, 0.02, 0.02, 0.1) for r in range(4) for k in range(5)], "dcdcd2")
+    boxes(
+        [(x - 0.35, y + a, 2.0, 0.06, 0.06, 4.6) for a in (0.0, 1.1, 2.2, 3.3)]
+        + [(x - 0.35, y, z, 0.06, d, 0.06) for z in (4.3, 5.2, 6.2)],
+        "9b8f80",
+    )
+    sign("NEXT PROJECT", box(x, y - 0.12, 5.24, w, 0.1, 0.72, "ecc09a"), (0.5, 0, 1), (x + 0.16, y - 0.12, 5.83), scale=3)
+    for i, (a, b) in enumerate(((0.9, 0.7), (2.5, 1.0))):
+        p = helmet(person(x + a, y + b, 6.16, ("4c93b4", "d98a6a")[i], rot=math.pi * (0.75, 1.1)[i], look=0))
+        (hail if i else chat)(p, i * 0.4)
+    cx, cy, cz, Y = x - 0.65, y + 2.6, 7.5, "e3b04b"
+    box(cx - 0.13, cy - 0.13, 0, 0.26, 0.26, cz, Y)
+    boxes([(cx - 0.15, cy - 0.15, 3 + k * 0.5, 0.3, 0.3, 0.06) for k in range(9)], "a08f8a")
+    e = joint(cx, cy, cz, None)
+    boxes([(-1.5, -0.08, 0, 6.2, 0.16, 0.12), (-0.1, -0.1, 0.12, 0.2, 0.2, 0.5)], Y, e)
+    boxes([(-1.6, -0.18, -0.22, 0.6, 0.36, 0.3)], "8b979d", e)
+    boxes([(0.15, -0.18, -0.36, 0.36, 0.36, 0.36)], "6f96a5", e)
+    hook = joint(3.6, 0, 0, e)
+    line = box(-0.015, -0.015, -1, 0.03, 0.03, 1, "3a4a54", hook)
+    load = boxes([(-0.45, -0.12, 0, 0.9, 0.24, 0.2)], "c9665f", hook)
+
+    def lift(t):
+        e.rotation_euler.z = -math.pi / 4 + 0.16 * swing(t, 1)
+        hook.location.x = 3.4 + 0.5 * swing(t, 1, 0.25)
+        n = 0.75 + 0.25 * swing(t, 1, 0.1)
+        line.scale.z, line.location.z, load.location.z = n, -n + 1 - 1, -n - 0.2
+        line.location.z = -n
+
+    ANIM.append(lift)
+
+
+def dock(x, y):
+    """Open water for what comes later: a small pier with a sign and a half-built hut."""
+    w, d, z, B = 4.5, 1.9, -0.55, "9b8f80"
+    boxes([(x + a, y + b, -1, 0.12, 0.12, 0.5) for a in (0.1, 1.5, 2.9, 4.28) for b in (0.06, 1.7)], "7a716b")
+    for k in range(15):
+        box(x + k * 0.3, y, z, 0.27, d, 0.08, "b09a86" if k % 3 else B)
+    boxes([(x + a, y + 0.02, z, 0.08, 0.08, 0.5) for a in (0.3, 4.1)], "7a716b")
+    sign("COMING SOON", box(x + 0.05, y - 0.06, z + 0.22, 4.35, 0.08, 0.68, "2c3b4a"), (0, 0.5, 1), (x + 0.22, y - 0.06, z + 0.77), scale=3)
+    hx, hy = x + 2.5, y + 0.7
+    boxes(
+        [(hx + a, hy + b, z, 0.08, 0.08, 1.5) for a in (0, 1.6) for b in (0, 1.0)]
+        + [(hx, hy, z + 1.45, 1.68, 0.06, 0.06), (hx, hy + 1.02, z + 1.45, 1.68, 0.06, 0.06)],
+        B,
+    )
+    o, h = 0.2, z + 1.5
+    mesh(
+        "nipa",
+        [
+            (hx - o, hy + 1.08 + o, h - 0.1),
+            (hx + 1.68 + o, hy + 1.08 + o, h - 0.1),
+            (hx + 1.68 + o, hy + 0.54, h + 0.65),
+            (hx - o, hy + 0.54, h + 0.65),
+        ],
+        [(0, 1, 2, 3), (3, 2, 1, 0)],
+        "c4a276",
+    )
+    boxes([(hx + k * 0.4, hy - 0.1, h - 0.02, 0.05, 0.7, 0.05) for k in range(5)], B)
+    rest(person(x + 0.9, y + 1.0, z + 0.0, "d98a6a", sit=True, rot=math.pi / 2, look=2), 0.4)
+    rod = boxes([(0, 0, 0, 0.03, 0.03, 1.5)], "7a716b")
+    rod.location = (x + 0.6, y + 1.0, z + 0.55)
+    ANIM.append(lambda t: setattr(rod, "rotation_euler", (0, -0.95 + 0.06 * swing(t, 2), 0)))
+
+
 def build():
     plaza()
     world()
@@ -1129,8 +1291,10 @@ def build():
             x, y = 6.2 + i * 3.7 + q.uniform(-0.2, 0.2), 6.2 + j * 3.6 + q.uniform(-0.2, 0.2)
             if x < 5.4 or y < 5.4:
                 continue
-            house(x, y, q.uniform(2.6, 3.3), q.uniform(2.5, 3.2), q.uniform(1.5, 3.4), q.choice(wc), q.choice(rc), q.randint(0, 1))
-    for j in range(4):
+            look = (q.uniform(2.6, 3.3), q.uniform(2.5, 3.2), q.uniform(1.5, 3.4), q.choice(wc), q.choice(rc), q.randint(0, 1))
+            if x > 10.6 or y > 9.4:  # that block is the building site
+                house(x, y, *look)
+    for j in range(1, 4):
         house(0.2, 10.2 + j * 4.2, 4.6, 3.8, 3.4 + (j % 2) * 0.6, wc[j], rc[j], 1)
     for i in range(3):
         house(19.4 + i * 4, 0.4, 3.6, 4.6, 3, wc[i], rc[i + 2], 0)
@@ -1153,7 +1317,11 @@ def build():
     board(0.9, -8.5)
     paraw(2.4, -13.4, -0.86)
     paraw(0, -18.5, -0.86, sail=(-17.5, 5.5))
-    truck(-1.95, 1.9, math.pi / 2)
+    truck(-1.95, 6.6, math.pi / 2)
+    station(0.2, 10.2)
+    town_hall(-16.9, -0.8)
+    site(5.6, 5.6)
+    dock(-13.0, -23.0)
 
     # three jeepneys share the route: each loop they roll on one place and pause, one of them at the stop
     def ride():
@@ -1296,7 +1464,11 @@ def shoot(t):
     o = {}
     for k, (ob, at, col, down) in SIGNS.items():
         v = world_to_camera_view(S, S.camera, ob.parent.matrix_world @ at if ob.parent else at)
-        o[k] = [round(v.x * RX), round((1 - v.y) * RY), col, down]
+        if k.startswith("LUGARITHM"):  # jeepneys turn a corner: letter them only when side on
+            w = world_to_camera_view(S, S.camera, ob.parent.matrix_world @ (at + Vector((1, 0, 0))))
+            slope = (v.y - w.y) * RY / max(1e-6, (w.x - v.x) * RX)
+            down = slope > 0 if 0.44 < abs(slope) < 0.56 else None
+        o[k] = [round(v.x * RX), round((1 - v.y) * RY), col, down, SCALE[k]]
     json.dump(o, open(f"{OUT}/s{t:02d}.json", "w"))
     S.render.engine = "CYCLES"
     S.render.filepath = f"{OUT}/c{t:02d}.png"
