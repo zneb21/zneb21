@@ -13,7 +13,7 @@ exec(
     .split("\nbuild()\ncamera(")[0]
     .replace("abspath(__file__)", f"abspath({__file__!r})")
 )
-N = 24
+N = 30
 PI = math.pi
 TOWARD = PI * 0.75  # facing the camera
 
@@ -28,9 +28,7 @@ def empty(x=0, y=0, z=0, rot=0, parent=None):
 
 
 def folk(x, y, z, top, rot=TOWARD, **k):
-    p = person(x, y, z, top, rot=rot, **k)
-    boxes([(-0.085, 0.13, 0.92, 0.035, 0.04, 0.06), (0.05, 0.13, 0.92, 0.035, 0.04, 0.06)], "1f2a36", p)
-    return p
+    return person(x, y, z, top, rot=rot, **k)
 
 
 def wave(t, n=1, p=0.0):
@@ -97,7 +95,7 @@ def cafe():
     boxes([(-0.29 + i * 0.2, -0.03, 0.1 + j * 0.17, 0.15, 0.02, 0.12) for i in range(3) for j in range(2)], "245a80", tab)
     b = folk(0.35, 1.3, 0.14, "3a8790", s=1.15)
     c = folk(-0.75, -0.45, 0.14, "d98f6c", rot=-0.2, s=1.15)
-    folk(1.55, -1.15, 0.14, "667d8b", rot=PI / 2, sit=True, s=1.1)
+    rest(folk(1.55, -1.15, 0.14, "667d8b", rot=PI / 2, sit=True, s=1.1))
     cyl(0.75, -1.0, 0.14, 0.04, 0.04, 0.6, "2c3b4a", 6)
     cyl(0.75, -1.0, 0.74, 0.42, 0.42, 0.05, "fbfbf4", 14)
     cyl(0.65, -1.05, 0.79, 0.07, 0.09, 0.13, "c9665f", 8)
@@ -116,8 +114,12 @@ def cafe():
         strip_.scale.z = 0.12 + 0.68 * u
         for i, m in enumerate(marks):
             m.scale = (1, 1, 1) if 0.12 + i * 0.11 < strip_.scale.z else (0, 0, 0)
-        b.location.z = 0.14 + 0.05 * abs(wave(t, 1))
-        c.location.z = 0.14 + (0.12 * abs(wave(t, 2)) if t > N * 0.7 else 0)
+        # the barista taps the tablet, the customer waits, then takes the receipt
+        bend(b, arm_r=1.15 + 0.25 * wave(t, 4), elbow_r=0.5, arm_l=0.8, elbow_l=0.9 + 0.2 * wave(t, 4, 0.5))
+        RIG[b.name]["head"].rotation_euler = (0.18 + 0.08 * wave(t, 2), 0, 0.25 * wave(t, 1))
+        reach = max(0, wave(t, 1, -0.55))
+        bend(c, arm_r=0.2 + 1.5 * reach, elbow_r=0.3, arm_l=0.2 + 0.1 * wave(t, 2))
+        RIG[c.name]["head"].rotation_euler = (0.1 * wave(t, 2), 0, 0.3 * wave(t, 1, 0.3))
 
     ANIM.append(sale)
 
@@ -140,13 +142,8 @@ def shuttlesense():
     a, b = folk(-1.8, -0.2, 0.15, "c9665f", -PI / 2 - 0.3, leg="fbfbf4", s=1.25), folk(
         1.75, 0.25, 0.15, "245a80", PI / 2 + 0.5, leg="fbfbf4", s=1.25
     )
-    rackets = []
-    for e in (a, b):
-        h = empty(0.22, 0.12, 0.72, parent=e)
-        cyl(0, 0, 0, 0.018, 0.018, 0.4, "1f2a36", 5, h)
-        o = cyl(0, 0.015, 0.55, 0.16, 0.16, 0.03, "ecc09a", 12, h)
-        o.rotation_euler.x = PI / 2
-        rackets.append(h)
+    racket(a)
+    racket(b)
     s = ball(0, 0, 0, 0.1, "fbfbf4", 2)
 
     def at(q):
@@ -169,12 +166,9 @@ def shuttlesense():
         for i, o in enumerate(dots):
             k = (i + 1) / 12
             o.scale = (1, 1, 1) if (k < q if p < 0.5 else k > q) else (0, 0, 0)
-        for e, near in ((a, 1 - q), (b, q)):
-            hit = max(0, (near - 0.8) / 0.2)
-            e.location.z = 0.15 + 0.22 * hit
-        rackets[0].rotation_euler.x = -1.0 * max(0, 1 - q * 5)
-        rackets[1].rotation_euler.x = -1.0 * max(0, 1 - (1 - q) * 5)
-        rec.scale = (1, 1, 1) if t % 12 < 7 else (0, 1, 0)
+        smash(a, 1 - q, t, 0.15)
+        smash(b, q, t, 0.15, 0.5)
+        rec.scale = (1, 1, 1) if t % 10 < 6 else (0, 1, 0)
 
     ANIM.append(rally)
 
@@ -200,10 +194,11 @@ def resq():
         boxes(w, "fbfbf4", k)
         icons.append(k)
     boxes([(-0.3, -0.035, 0.2, 0.6, 0.02, 0.1)], "9fb1b5", p)
-    f = folk(-0.05, -1.5, 0, "ecc09a", rot=PI / 2 + 0.35, s=1.25)
+    f = folk(-0.4, -1.75, 0, "ecc09a", rot=PI / 2 - 0.35, s=1.35)
     g = folk(2.1, -0.75, 0, "7b3338", s=1.25)
-    cyl(0, 0, 1.03, 0.24, 0.2, 0.05, "ecc09a", 10, g)
-    ball(0, 0, 1.08, 0.17, "ecc09a", 2, (1, 1, 0.8), g)
+    hat = RIG[g.name]["head"]
+    cyl(0, 0, 0.27, 0.27, 0.24, 0.04, "fbfbf4", 16, hat)
+    soft(ball(0, 0, 0.29, 0.2, "fbfbf4", 3, (1, 1, 0.85), hat))
     for x, y in ((1.2, -1.7), (1.85, -1.75), (2.9, -0.4)):
         cyl(x, y, 0, 0.2, 0.2, 0.04, "d98f6c", 8)
         cyl(x, y, 0.04, 0.14, 0.03, 0.42, "d98f6c", 8)
@@ -211,12 +206,13 @@ def resq():
 
     def tap(t):
         for i, k in enumerate(icons):
-            on = t // 6 == i
-            k.scale = (1.18, 1.6, 1.18) if on and t % 6 < 3 else (1, 1, 1)
-        f.location.z = 0.1 * abs(wave(t, 2))
-        g.rotation_euler.z = TOWARD + 0.25 * wave(t, 1)
+            on = t * 4 // N == i
+            k.scale = (1.18, 1.6, 1.18) if on and t * 4 % N < N / 2 else (1, 1, 1)
+        press = max(0, wave(t, 4))
+        bend(f, arm_r=1.25 + 0.35 * press, elbow_r=0.5 - 0.35 * press, arm_l=0.2, elbow_l=0.4)
 
     ANIM.append(tap)
+    hail(g)
 
 
 def lugarithm():
@@ -245,9 +241,9 @@ def lugarithm():
             x = -3.4 + ((i - t / N * 2) % 6) * 1.12
             o.location.x = x
             o.scale.x = max(0.001, min(1, (3.4 - x) / 0.5))
-        q.location.z = 0.18 + 0.15 * abs(wave(t, 1))
 
     ANIM.append(go)
+    hail(q)
 
 
 def procurechain():
@@ -291,12 +287,12 @@ def procurechain():
     for x in (-1.72, -0.57):
         for d in (-0.14, 0.0, 0.14):
             boxes([(x + d - 0.08, -1.79, 0.42, 0.13, 0.08, 0.13)], "ecc09a")
-    folk(1.35, -1.35, 0, "d98f6c", s=1.2)
-    folk(1.95, -1.1, 0, "3a8790", s=1.2)
+    chat(folk(1.2, -1.45, 0, "d98f6c", rot=TOWARD - 0.7, s=1.3))
+    chat(folk(2.1, -1.15, 0, "3a8790", rot=TOWARD + 0.7, s=1.3), 0.5)
 
     def stamp(t):
         for i, (k, st) in enumerate(docs):
-            u = t - i * 6
+            u = t - i * 7
             st.scale = (1, 1, 1) if u >= 0 and t < N - 2 else (0, 0, 0)
             k.location.z = 0.12 if 0 <= u < 2 else 0
         for i, pair in enumerate(fl):
@@ -362,6 +358,8 @@ def instagram():
 def facebook():
     a = folk(-0.75, 0.35, 0, "245a80", rot=TOWARD - 0.5, s=1.45)
     b = folk(0.75, -0.55, 0, "ecc09a", rot=TOWARD + 0.5, s=1.45)
+    chat(a)
+    chat(b, 0.5)
     bub = []
     for (x, y), c, ink in (((-0.75, 0.35), "fbfbf4", "667d8b"), ((0.75, -0.55), "2f769f", "fbfbf4")):
         k = empty(x, y, 1.85, -PI / 4)
@@ -369,17 +367,15 @@ def facebook():
         d = [boxes([(-0.33 + i * 0.25, -0.08, 0.42, 0.15, 0.04, 0.15)], ink, k) for i in range(3)]
         bub.append((k, d))
 
-    def chat(t):
+    def bubbles(t):
         for n, (k, d) in enumerate(bub):
             u = (t + n * N // 2) % N
-            s = 0 if u >= 17 else min(1.0, (u + 1) / 3)
+            s = 0 if u >= 20 else min(1.0, (u + 1) / 3)
             k.scale = (s, s, s)
             for i, o in enumerate(d):
                 o.location.z = 0.07 if (u // 2) % 3 == i else 0
-        a.location.z = 0.09 * max(0, wave(t, 2)) if t < 12 else 0
-        b.location.z = 0.09 * max(0, wave(t, 2)) if t >= 12 else 0
 
-    ANIM.append(chat)
+    ANIM.append(bubbles)
 
 
 def whoami():
@@ -398,7 +394,7 @@ def whoami():
         return cap
 
     e = empty()
-    parts = {}
+    parts, opened, shut = {}, {}, {}
     hair = ("241f29", "3d2f38", "5b4349")
     for j in range(H):
         for i in range(W):
@@ -413,20 +409,24 @@ def whoami():
                 d *= 0.8
             elif c in hair and j < 34:
                 d += 2 + (0.9 if c == "5b4349" else 0)
-            parts.setdefault(c, []).append(((i - W / 2) * u, -d * u, (H - j) * u, u, 2 * d * u, u))
+            cube = ((i - W / 2) * u, -d * u, (H - j) * u, u, 2 * d * u, u)
+            if 30 <= j <= 36 and (31 <= i <= 38 or 48 <= i <= 54):  # eyes open and shut swap places
+                opened.setdefault(c, []).append(cube)
+                shut.setdefault("3d2f38" if j == 34 else "f0c4a0", []).append(cube)
+            else:
+                parts.setdefault(c, []).append(cube)
     for c, l in parts.items():
         o = boxes(l, c, e)
         o.color = (hash(c) % 97 / 97, hash(c) % 89 / 89, hash(c) % 83 / 83, 1)
-    lids = []
-    for x0 in (30.5, 48):
-        lids.append(boxes([((x0 - W / 2) * u, -0.72, (H - 37) * u, 0.75, 0.1, 0.62)], "f0c4a0", e))
-        lids.append(boxes([((x0 - W / 2) * u, -0.74, (H - 37) * u, 0.75, 0.1, 0.1)], "3d2f38", e))
+    opened = [boxes(l, c, e) for c, l in opened.items()]
+    shut = [boxes(l, c, e) for c, l in shut.items()]
 
     def look(t):
         e.rotation_euler.z = math.radians(-6 + 13 * math.sin(math.tau * t / N))
         e.location.z = -0.04 * (0.5 + 0.5 * math.sin(math.tau * t / N * 2))
-        for o in lids:
-            o.scale = (1, 1, 1) if t % N in (18, 19, 40, 41) else (0, 0, 0)
+        blink = t in (20, 21, 50, 51, 54, 55)
+        for o in opened + shut:
+            o.scale = (1, 1, 1) if (o in shut) == blink else (0, 0, 0)
 
     ANIM.append(look)
 
@@ -536,22 +536,22 @@ def stack(widths, rows=1):
         far.location.x = -P_ * t / N
         e.location.z = 0.045 * (t % 2) + 0.02 * wave(t, 3)
         for k in spokes:
-            k.rotation_euler.y = PI / 2 * t / 4
+            k.rotation_euler.y = PI / 2 * t / 5
 
     ANIM.append(roll)
 
 
-# scene: width in units, centre, how far below the middle it sits (pixels), for desktop then phone
+# scene, centre, then (width, height, units across, how far below the middle it sits) for desktop and phone
 VIEW = {
-    "claynotes": (claynotes, 6.9, (-0.1, -0.1), 48, 5.8, 56),
-    "cafe-nahum": (cafe, 8.4, (0, 0), 46, 6.8, 54),
-    "shuttlesense": (shuttlesense, 8.0, (0, 0), 46, 6.6, 58),
-    "resq": (resq, 7.8, (0.2, -0.2), 54, 6.6, 62),
-    "lugarithm": (lugarithm, 8.6, (0, 0.2), 56, 7.2, 62),
-    "procurechain": (procurechain, 8.2, (0, -0.1), 58, 6.6, 62),
-    "email": (email, 4.6, (0.1, -0.3), 34, 3.3, 34),
-    "instagram": (instagram, 4.5, (-0.2, -0.2), 14, 3.6, 18),
-    "facebook": (facebook, 4.6, (0, -0.1), 48, 3.5, 42),
+    "claynotes": (claynotes, (-0.1, -0.1), (640, 460, 6.9, 26), (640, 380, 7.6, 10)),
+    "cafe-nahum": (cafe, (0, 0), (640, 460, 8.6, 58), (640, 400, 9.6, 48)),
+    "shuttlesense": (shuttlesense, (0, 0), (630, 340, 8.9, 30), (310, 230, 7.4, 16)),
+    "resq": (resq, (0.2, -0.2), (630, 340, 9.4, 56), (310, 230, 7.6, 32)),
+    "lugarithm": (lugarithm, (0, 0.2), (630, 340, 12.0, 66), (310, 230, 9.6, 32)),
+    "procurechain": (procurechain, (0, -0.1), (630, 340, 11.8, 74), (310, 230, 8.4, 40)),
+    "email": (email, (0.1, -0.3), (414, 270, 5.0, 86), (204, 180, 3.9, 52)),
+    "instagram": (instagram, (-0.2, -0.2), (414, 270, 5.0, 50), (204, 180, 4.0, 30)),
+    "facebook": (facebook, (0, -0.1), (414, 270, 5.0, 84), (204, 180, 4.0, 48)),
 }
 
 
@@ -572,7 +572,7 @@ def frame(kind, w, h, span, centre, drop):
 
 name = args[0]
 if name == "whoami":
-    N = 48
+    N = 60
 frames = [int(a) for a in args[1:]] or list(range(N))
 camera(0, 0)
 light()
@@ -582,18 +582,14 @@ if name.startswith("stack"):
     wide = name == "stack"
     PPU = 40 if wide else 34
     stack([w / PPU for w in ((52, 46, 74, 74, 54, 54, 46, 46) if wide else (74, 54, 46, 46))], 1 if wide else 2)
-    views = [("desk", "side", 640, 190, 640 / 40, (0, 0), 64)] if wide else [("phone", "side", 320, 200, 320 / 34, (0, 0), 66)]
+    views = [("desk", "side", 1280, 380, 640 / 40, (0, 0), 128)] if wide else [("phone", "side", 640, 400, 320 / 34, (0, 0), 132)]
 elif name == "whoami":
     whoami()
-    views = [("desk", "bust", 260, 250, 7.6, (0, 0), 0)]
+    views = [("desk", "bust", 520, 500, 7.6, (0, 0), 0)]
 else:
-    make, span, centre, drop, span2, drop2 = VIEW[name]
+    make, centre, *sizes = VIEW[name]
     make()
-    small = name in ("email", "instagram", "facebook")
-    views = [
-        ("desk", "iso", *((213, 170) if small else (320, 250)), span, centre, drop),
-        ("phone", "iso", *((107, 140) if small else (160, 240)), span2, centre, drop2),
-    ]
+    views = [(size, "iso", w, h, span, centre, drop) for size, (w, h, span, drop) in zip(("desk", "phone"), sizes)]
 floor = box(-80, -80, -0.02, 160, 160, 0.02, "9fb1b5")
 floor.color = (1, 1, 1, 1)
 if name == "whoami":  # no floor: a plain backdrop far behind, facing the camera

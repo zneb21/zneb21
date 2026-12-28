@@ -7,12 +7,13 @@ from bpy_extras.object_utils import world_to_camera_view
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "r")
 os.makedirs(OUT, exist_ok=True)
-RX, RY, SPAN, N = 640, 620, 27.5, 48
+RX, RY, SPAN, N = 1280, 1240, 27.5, 60
 args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else ["6"]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
 rnd = random.Random(4)
 MATS = {}
+ANIM = []
 
 
 def mat(hexc, rough=0.9, metal=0.0, emit=0.0):
@@ -287,43 +288,314 @@ def villanueva():
         cyl(tx, -1.5, 0.6, 0.05, 0.06, 0.14, "8fb98a", 8)
 
 
-def person(x, y, z, top, leg="394b5c", hair="2d2a33", rot=0, s=1.0, sit=False, parent=None, umb=None, skin="c79a86"):
-    e = bpy.data.objects.new("p", None)
+def lathe(profile, m, parent=None, n=14, sq=(1, 1)):
+    """A smooth turned shape from (radius, height) steps."""
+    vs, fs = [], []
+    for r, z in profile:
+        vs += [(r * sq[0] * math.cos(math.tau * i / n), r * sq[1] * math.sin(math.tau * i / n), z) for i in range(n)]
+    for k in range(len(profile) - 1):
+        fs += [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for i in range(n)]
+    fs += [tuple(range(n))[::-1], tuple(range(len(vs) - n, len(vs)))]
+    return soft(mesh("l", vs, fs, m, parent))
+
+
+def soft(o):
+    for face in o.data.polygons:
+        face.use_smooth = True
+    return o
+
+
+def joint(x, y, z, parent):
+    e = bpy.data.objects.new("j", None)
     S.collection.objects.link(e)
     e.location = (x, y, z)
-    e.rotation_euler.z = rot
-    e.scale = (s, s, s)
+    e.parent = parent
+    return e
+
+
+RIG = {}
+SKINS = ("d9a17c", "b98260", "dca583", "94614a")
+HAIRS = ("2a232e", "4a363f", "2c3b4a", "6e4e54")
+
+
+def person(x, y, z, top, leg="394b5c", hair=None, rot=0, s=1.0, sit=False, parent=None, umb=None, skin=None, look=None):
+    """A rounded figure facing +y, with hips, knees, shoulders and elbows that the poses below can move."""
+    n = len(RIG)
+    skin, hair = skin or SKINS[n * 7 % 4], hair or HAIRS[n * 5 % 4]
+    look = n % 4 if look is None else look
+    e = bpy.data.objects.new("p", None)
+    S.collection.objects.link(e)
+    e.location, e.rotation_euler.z, e.scale = (x, y, z), rot, (s, s, s)
     if parent:
         e.parent = parent
-    if sit:
-        boxes(
-            [
-                (-0.12, 0, 0.3, 0.1, 0.32, 0.11),
-                (0.02, 0, 0.3, 0.1, 0.32, 0.11),
-                (-0.12, 0.24, 0, 0.1, 0.1, 0.34),
-                (0.02, 0.24, 0, 0.1, 0.1, 0.34),
-            ],
-            leg,
-            e,
-        )
-    else:
-        boxes([(-0.12, -0.05, 0, 0.1, 0.12, 0.42), (0.02, -0.05, 0, 0.1, 0.12, 0.42)], leg, e)
-    boxes([(-0.15, -0.09, 0.4, 0.3, 0.2, 0.4)], top, e)
-    boxes([(-0.23, -0.05, 0.44, 0.08, 0.12, 0.33), (0.15, -0.05, 0.44, 0.08, 0.12, 0.33)], top, e)
-    ball(0, 0, 0.95, 0.16, skin, 2, parent=e)
-    ball(0, -0.03, 1.0, 0.175, hair, 2, (1, 0.95, 0.85), e)
+    hip = joint(0, 0, 0.42, e)
+    j = {"hip": hip, "sit": sit}
+    lathe([(0.1, -0.06), (0.165, 0), (0.175, 0.1), (0.165, 0.24), (0.13, 0.37), (0.06, 0.43)], top, hip, sq=(1, 0.8))
+    if look == 1:  # a skirt
+        lathe([(0.2, -0.16), (0.17, 0.02), (0.15, 0.08)], leg, hip, sq=(1, 0.85))
+    for k, side in (("l", -1), ("r", 1)):
+        thigh = joint(side * 0.08, 0, 0, hip)
+        lathe([(0.06, -0.22), (0.08, -0.1), (0.085, 0.02)], leg, thigh, 10)
+        knee = joint(0, 0, -0.2, thigh)
+        lathe([(0.05, -0.18), (0.062, 0.02)], leg if look != 1 else skin, knee, 10)
+        soft(ball(0, 0.035, -0.185, 0.072, "1f2a36" if n % 3 else "fbfbf4", 2, (0.9, 1.35, 0.6), knee))
+        arm = joint(side * 0.175, 0, 0.34, hip)
+        lathe([(0.048, -0.17), (0.062, -0.04), (0.05, 0.03)], top, arm, 10)
+        elbow = joint(0, 0, -0.16, arm)
+        lathe([(0.04, -0.14), (0.046, 0.015)], top if n % 2 else skin, elbow, 10)
+        soft(ball(0, 0, -0.16, 0.052, skin, 2, parent=elbow))
+        j.update({"thigh_" + k: thigh, "knee_" + k: knee, "arm_" + k: arm, "elbow_" + k: elbow})
+    head = joint(0, 0, 0.42, hip)
+    j["head"] = head
+    soft(ball(0, 0.01, 0.17, 0.185, skin, 3, (1, 0.95, 1), head))
+    soft(ball(0, -0.045, 0.22, 0.2, hair, 3, (1.02, 0.95, 0.88), head))
+    soft(ball(0.05, 0.1, 0.32, 0.1, hair, 2, (1.5, 0.8, 0.6), head))
+    boxes([(-0.08, 0.17, 0.15, 0.032, 0.03, 0.055), (0.048, 0.17, 0.15, 0.032, 0.03, 0.055)], "1f2a36", head)
+    if look == 1:  # long hair
+        soft(ball(0, -0.12, 0.08, 0.15, hair, 2, (1.1, 0.6, 1.4), head))
+    elif look == 2:  # a bun
+        soft(ball(0, -0.13, 0.38, 0.09, hair, 2, parent=head))
+    elif look == 3:  # a cap
+        cap = ("c9665f", "fbfbf4", "2f769f")[n % 3]
+        soft(ball(0, -0.02, 0.27, 0.198, cap, 3, (1.03, 1, 0.62), head))
+        soft(ball(0, 0.17, 0.25, 0.1, cap, 2, (1.2, 1.2, 0.2), head))
     if umb:
-        cyl(0.2, 0.08, 0.5, 0.015, 0.015, 0.95, "3a4a54", 5, e)
-        cyl(0.2, 0.08, 1.35, 0.55, 0.03, 0.25, umb, 8, e)
+        cyl(0.2, 0.12, 0.6, 0.015, 0.015, 0.95, "3a4a54", 5, e)
+        cyl(0.2, 0.12, 1.45, 0.55, 0.03, 0.25, umb, 12, e)
+    RIG[e.name] = j
+    if sit:
+        hip.location.z = 0.36
+    if umb:
+        bend(e, arm_r=0.9, elbow_r=1.2)
+    elif sit:
+        bend(e, thigh_l=1.5, thigh_r=1.5, knee_l=-1.45, knee_r=-1.45, arm_l=0.7, arm_r=0.7, elbow_l=0.6, elbow_r=0.6)
     return e
+
+
+def bend(p, **angles):
+    """Swing joints forwards (positive) or backwards; arm_l_out style names swing sideways."""
+    j = RIG[p.name]
+    for name, a in angles.items():
+        if name.endswith("_out"):
+            j[name[:-4]].rotation_euler.y = -a if name[-5] == "r" else a
+        else:
+            j[name].rotation_euler.x = a
+
+
+def stride(p, phase, power=1.0):
+    """One pose of a walk (power 1) or a run (power 1.6). A full turn of phase is two steps."""
+    a, b = math.sin(phase), math.cos(phase)
+    bend(
+        p,
+        thigh_l=0.55 * power * a,
+        thigh_r=-0.55 * power * a,
+        knee_l=-0.15 - 0.75 * power * max(0, b),
+        knee_r=-0.15 - 0.75 * power * max(0, -b),
+        arm_l=-0.5 * power * a,
+        arm_r=0.5 * power * a,
+        elbow_l=0.35 * power,
+        elbow_r=0.35 * power,
+    )
+    RIG[p.name]["hip"].location.z = 0.41 + 0.03 * power * abs(b)
+    RIG[p.name]["hip"].rotation_euler.x = -0.12 * (power - 0.7)
+
+
+def along_path(points, u):
+    """Position and heading at u (0 to 1) of the way along straight runs with rounded corners."""
+    spans = [math.dist(a, b) for a, b in zip(points, points[1:])]
+    d = (u % 1) * sum(spans)
+    for a, b, l in zip(points, points[1:], spans):
+        if d <= l:
+            k = d / l
+            return a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, math.atan2(-(b[0] - a[0]), b[1] - a[1])
+        d -= l
+    return (*points[-1], 0)
+
+
+def curve(points, r=0.6, steps=6):
+    """Round the corners of a route."""
+    out = [points[0]]
+    for a, b, c in zip(points, points[1:], points[2:]):
+        ka, kc = min(0.5, r / math.dist(a, b)), min(0.5, r / math.dist(b, c))
+        p, q = [b[i] + (a[i] - b[i]) * ka for i in (0, 1)], [b[i] + (c[i] - b[i]) * kc for i in (0, 1)]
+        for k in range(steps + 1):
+            t = k / steps
+            out.append(tuple((1 - t) ** 2 * p[i] + 2 * t * (1 - t) * b[i] + t * t * q[i] for i in (0, 1)))
+    return out + [points[-1]]
+
+
+def stroll(p, points, start=0.0, loop=True, power=1.0, z=None):
+    """Walk a route once per animation. A closed route repeats; an open one begins and ends out of sight."""
+    route = curve(points + points[:2]) if loop else curve(points)
+    if loop:
+        cut = min(range(len(route)), key=lambda i: math.dist(route[i], route[-1]) if i < len(route) // 2 else 99)
+        route = route[cut:] if math.dist(route[cut], route[-1]) < 0.01 else [route[-1]] + route[1:]
+    size = sum(math.dist(a, b) for a, b in zip(route, route[1:]))
+    steps = max(1, round(size / (0.62 * p.scale.x * power)))
+    z = p.location.z if z is None else z
+
+    def go(t):
+        u = (t / N + start) % 1
+        x, y, a = along_path(route, u)
+        p.location, p.rotation_euler.z = (x, y, z), a
+        stride(p, math.tau * steps * u, power)
+
+    ANIM.append(go)
+
+
+def swing(t, times=1, late=0.0):
+    return math.sin(math.tau * (t / N * times + late))
+
+
+def chat(p, late=0.0):
+    """Talk with the hands, nod, shift weight."""
+
+    def go(t):
+        talk = max(0, swing(t, 1, late))
+        bend(p, arm_r=0.25 + 0.75 * talk, elbow_r=0.5 + 0.9 * talk + 0.35 * talk * swing(t, 5, late), arm_l=0.15, elbow_l=0.3)
+        RIG[p.name]["head"].rotation_euler = (0.1 * swing(t, 3, late), 0, 0.3 * swing(t, 1, late + 0.2))
+        RIG[p.name]["hip"].rotation_euler.y = 0.05 * swing(t, 1, late)
+
+    ANIM.append(go)
+
+
+def hail(p, late=0.0, side="r"):
+    """Wave at someone, with a little hop of the shoulders."""
+
+    def go(t):
+        bend(p, **{f"arm_{side}": 2.7, f"arm_{side}_out": 0.35 + 0.35 * swing(t, 6, late), f"elbow_{side}": 0.25})
+        RIG[p.name]["hip"].location.z = 0.42 + 0.02 * abs(swing(t, 3, late))
+        RIG[p.name]["head"].rotation_euler.z = 0.15 * swing(t, 1, late)
+
+    ANIM.append(go)
+
+
+def racket(p):
+    hand = joint(0, 0, -0.17, RIG[p.name]["elbow_r"])
+    cyl(0, 0, -0.34, 0.016, 0.016, 0.34, "1f2a36", 5, hand)
+    o = cyl(0, 0, -0.48, 0.15, 0.15, 0.025, "fbfbf4", 14, hand)
+    o.rotation_euler.x = math.pi / 2
+
+
+def smash(p, near, t, z, late=0.0):
+    """Shuffle on the spot, then jump and swing as the shuttle arrives (near goes to 1)."""
+    hit = max(0, (near - 0.7) / 0.3)
+    stride(p, math.tau * (t / N * 8 + late), 0.5)
+    bend(p, arm_r=0.6 + 2.3 * hit, elbow_r=0.9 - 0.6 * hit, arm_l=0.5 + 0.9 * hit, arm_l_out=0.3 + 0.5 * hit)
+    p.location.z = z + 0.2 * math.sin(math.pi / 2 * hit)
+
+
+def parade(make, points, count, spin=1.0, pause=0.0, at=0.0, z=0.0, pose=None):
+    """Identical travellers on one open route, each taking the next one's place, so the loop never shows."""
+    route = curve(points, 1.6)
+    things = [make() for _ in range(count)]
+
+    def go(t):
+        k = min(1, t / N / (1 - pause))
+        k = k * k * (3 - 2 * k) if pause else k
+        for i, o in enumerate(things):
+            u = (at + (i + k) / count) % 1
+            x, y, a = along_path(route, u)
+            o.location, o.rotation_euler.z = (x, y, z), a
+            if pose:
+                pose(o, t, u, i)
+
+    ANIM.append(go)
+    return things
+
+
+def shopper(points, z=0.12, **looks):
+    """Steps out of one doorway and into another."""
+    p = person(*points[0], z, **looks)
+    stroll(p, points, loop=False, z=z)
+    size = p.scale.x
+
+    def door(t):
+        u = t / N
+        k = min(1, u * 14, (1 - u) * 14)
+        p.scale = (size * k,) * 3
+
+    ANIM.append(door)
+
+
+def fish(x, y, late):
+    f = joint(0, 0, 0, None)
+    soft(ball(0, 0, 0, 0.2, "bccac9", 2, (1.3, 0.4, 0.55), f))
+    mesh("t", [(-0.22, 0, 0), (-0.45, 0, 0.16), (-0.45, 0, -0.16)], [(0, 1, 2)], "82979f", f)
+    rings = [cyl(x + d, y, -0.846, 0.34, 0.34, 0.004, "7fbcbf", 18) for d in (-0.7, 0.7)]
+
+    def leap(t):
+        u = ((t / N + late) % 1) * 5
+        up = 0 <= u <= 1
+        f.location = (x - 0.7 + 1.4 * u, y, -1.0 + 1.5 * math.sin(math.pi * u)) if up else (x, y, -3)
+        f.rotation_euler.y = -0.9 + 1.8 * u if up else 0
+        for o, start in zip(rings, (0, 1)):
+            k = u - start
+            o.scale = (0.4 + k, 0.4 + k, 1) if 0 <= k < 1.2 else (0, 0, 0)
+
+    ANIM.append(leap)
+
+
+def bicycle():
+    e = joint(0, 0, 0, None)
+    for a in (-0.42, 0.42):
+        o = cyl(0.02, a, 0.27, 0.27, 0.27, 0.04, "1f2a36", 16, e)
+        o.rotation_euler.y = -math.pi / 2
+        o = cyl(0.03, a, 0.27, 0.2, 0.2, 0.05, "bccac9", 16, e)
+        o.rotation_euler.y = -math.pi / 2
+    boxes(
+        [
+            (-0.02, -0.4, 0.42, 0.04, 0.75, 0.05),
+            (-0.02, -0.25, 0.25, 0.04, 0.06, 0.45),
+            (-0.02, 0.32, 0.25, 0.04, 0.05, 0.6),
+            (-0.2, 0.32, 0.82, 0.4, 0.05, 0.04),
+        ],
+        "c9665f",
+        e,
+    )
+    p = person(0, -0.22, 0.28, "3f8f86", rot=0, parent=e, skin="c98f6b", hair="2a232e", look=3)
+    e["rider"] = p.name
+    return e
+
+
+def pedal(e, t, u, i):
+    p = bpy.data.objects[e["rider"]]
+    a = math.tau * t / N * 7
+    bend(
+        p,
+        thigh_l=0.95 + 0.4 * math.sin(a),
+        thigh_r=0.95 - 0.4 * math.sin(a),
+        knee_l=-1.1 + 0.35 * math.cos(a),
+        knee_r=-1.1 - 0.35 * math.cos(a),
+        arm_l=1.0,
+        arm_r=1.0,
+        elbow_l=0.35,
+        elbow_r=0.35,
+    )
+
+
+def rest(p, late=0.0):
+    """Someone sitting: a turn of the head, a swinging foot."""
+
+    def go(t):
+        RIG[p.name]["head"].rotation_euler = (0.12 * swing(t, 1, late), 0, 0.45 * swing(t, 1, late + 0.3))
+        bend(
+            p,
+            knee_l=-1.35 + 0.3 * swing(t, 2, late),
+            arm_r=0.7 + 0.25 * max(0, swing(t, 1, late)),
+            elbow_r=0.6 + 0.8 * max(0, swing(t, 1, late)),
+        )
+
+    ANIM.append(go)
 
 
 def tree(x, y, z=0, s=1.0, c=("4d8a72", "3d7565", "66a083")):
     cyl(x, y, z, 0.16 * s, 0.1 * s, 1.5 * s, "6b625f", 7)
+    late = rnd.random()
     for i in range(9):
         a = rnd.uniform(0, 6.28)
         r = rnd.uniform(0.2, 0.85) * s
-        ball(
+        leaves = ball(
             x + r * math.cos(a),
             y + r * math.sin(a),
             z + rnd.uniform(1.5, 2.5) * s,
@@ -333,6 +605,7 @@ def tree(x, y, z=0, s=1.0, c=("4d8a72", "3d7565", "66a083")):
             (1, 1, 0.8),
             jit=0.13,
         )
+        ANIM.append(lambda t, o=leaves, x0=leaves.location.x, i=i: setattr(o.location, "x", x0 + 0.05 * swing(t, 1, late + i * 0.03)))
 
 
 def palm(x, y, z=0, h=3.0):
@@ -349,11 +622,19 @@ def palm(x, y, z=0, h=3.0):
         vs = []
         for p, q in zip(pts, w):
             vs += [(p[0] - px * q, p[1] - py * q, p[2] - 0.08), p, (p[0] + px * q, p[1] + py * q, p[2] - 0.08)]
-        mesh(
+        frond = mesh(
             "fr",
             vs,
             [f for i in range(4) for f in ((3 * i, 3 * i + 1, 3 * i + 4, 3 * i + 3), (3 * i + 1, 3 * i + 2, 3 * i + 5, 3 * i + 4))],
             "4d8a72" if k % 2 else "5f9c7c",
+        )
+        for v in frond.data.vertices:
+            v.co -= Vector((tx, y, z + h))
+        frond.location = (tx, y, z + h)
+        ANIM.append(
+            lambda t, o=frond, k=k: setattr(
+                o, "rotation_euler", (0.07 * swing(t, 2, x * 0.1 + k * 0.05), 0.07 * swing(t, 1, x * 0.1 + k * 0.04), 0)
+            )
         )
 
 
@@ -548,9 +829,6 @@ def wires():
             reg(bpy.data.objects.new("wr", c), "3a444c")
 
 
-ANIM = []
-
-
 def court(x, y, w, d, h):
     box(x, y, 0, w, d, h, "cfd6d2")
     box(x - 0.1, y - 0.1, h, w + 0.2, d + 0.2, 0.12, "e6ebe6")
@@ -577,12 +855,10 @@ def court(x, y, w, d, h):
         + [(m - 0.015, Y0 - 0.1 + i * 0.22, z + 0.55, 0.03, 0.03, 0.46) for i in range(int((Y1 - Y0) / 0.22) + 1)],
         "eef4f0",
     )
-    a = person(X0 + 0.9, (Y0 + Y1) / 2 - 0.2, z, "d98a6a", "f0f2ee", rot=-math.pi / 2)
-    b = person(X1 - 0.9, (Y0 + Y1) / 2 + 0.2, z, "3f6fa8", "f0f2ee", rot=math.pi / 2)
+    a = person(X0 + 0.9, (Y0 + Y1) / 2 - 0.2, z, "d98a6a", "f0f2ee", rot=-math.pi / 2, s=1.1)
+    b = person(X1 - 0.9, (Y0 + Y1) / 2 + 0.2, z, "3f6fa8", "f0f2ee", rot=math.pi / 2, s=1.1)
     for e in (a, b):
-        r = cyl(0.3, 0.3, 0.95, 0.015, 0.015, 0.35, "3a4a54", 5, e)
-        r2 = cyl(0.3, 0.3, 1.3, 0.13, 0.13, 0.03, "eef4f0", 10, e)
-        r2.rotation_euler.x = 1.2
+        racket(e)
     s = ball(0, 0, 0, 0.085, "ffffff", 2)
     ya, yb = (Y0 + Y1) / 2 - 0.2, (Y0 + Y1) / 2 + 0.2
 
@@ -590,15 +866,16 @@ def court(x, y, w, d, h):
         p = (t / N * 2) % 1
         q = p * 2 if p < 0.5 else 2 - 2 * p
         s.location = (X0 + 1.1 + q * (X1 - X0 - 2.2), ya + (yb - ya) * q, z + 1.3 + 1.5 * math.sin(math.pi * q))
-        a.location.z = z + (0.14 if q < 0.1 else 0)
-        b.location.z = z + (0.14 if q > 0.9 else 0)
+        for e, near, late in ((a, 1 - q, 0), (b, q, 0.5)):
+            smash(e, near, t, z, late)
 
     ANIM.append(f)
     for i in range(int(w / 0.8) + 1):
         cyl(x + i * w / int(w / 0.8), y + d, z, 0.025, 0.025, 1.5, "8b979d", 5)
     boxes([(x, y + d - 0.01, z + 0.3 * k, w, 0.02, 0.02) for k in range(1, 6)], "8b979d")
-    for i in range(4):
-        person(x + 1 + i * 1.3, y + d - 0.45, z, ("5f9c8c", "8fa3ab", "c98f86", "4f7f96")[i], rot=math.pi)
+    for i in (0, 2, 3):
+        fan = person(x + 1 + i * 1.3, y + d - 0.45, z, ("5f9c8c", "8fa3ab", "c98f86", "4f7f96")[i], rot=math.pi)
+        (hail if i % 2 else chat)(fan, i * 0.21)
     cyl(m, y + 0.35, z, 0.03, 0.03, 0.9, "3a4a54", 6)
     box(m - 0.13, y + 0.25, z + 0.9, 0.26, 0.2, 0.2, "3a4a54")  # tripod camera
 
@@ -686,7 +963,7 @@ def paraw(x, y, z, sail=None):
             ("f1f4ef", "5fa3a0", "f1f4ef", "e3b9a0", "f1f4ef", "3f7fa6")[i],
             e,
         )
-    person(-1.0, 0, 0.2, "5f9c8c", sit=True, rot=-math.pi / 2, parent=e, s=0.9)
+    hail(person(-1.0, 0, 0.2, "5f9c8c", sit=True, rot=math.pi * 0.8, parent=e, s=0.95), 0.3)
     if sail:  # cross the river once per loop, trailing a wake
         boxes([(-2.6, 0.1, 0.02, 0.8, 0.06, 0.01), (-3.3, -0.25, 0.02, 1.1, 0.06, 0.01), (-4.3, 0.3, 0.02, 0.7, 0.06, 0.01)], "d9ece9", e)
         ANIM.append(lambda t: setattr(e.location, "x", sail[0] + (sail[1] - sail[0]) * t / N))
@@ -723,7 +1000,7 @@ def truck(x, y, rot):
     sign("RESQ", sg, (0, 1, 1), (0.1, 0.64, 0.88), True)
     l = boxes([(1.1, -0.45, 1.5, 0.2, 0.35, 0.13)], mat("4f8fd0", emit=0.6), e)
     l2 = boxes([(1.1, 0.1, 1.5, 0.2, 0.35, 0.13)], mat("e06058", emit=0.6), e)
-    ANIM.append(lambda t: (setattr(l, "scale", (1, 1, 1 if t % 12 < 6 else 0.4)), setattr(l2, "scale", (1, 1, 1 if t % 12 >= 6 else 0.4))))
+    ANIM.append(lambda t: (setattr(l, "scale", (1, 1, 1 if t % 10 < 5 else 0.4)), setattr(l2, "scale", (1, 1, 1 if t % 10 >= 5 else 0.4))))
     return e
 
 
@@ -790,35 +1067,41 @@ def plaza():
     box(-12.6, -2.3, 0.16, 1.5, 1.1, 0.02, "fbfbf4")
     boxes([(-12.6 + i * 0.5, -2.3, 0.182, 0.25, 1.1, 0.004) for i in range(3)], "c9665f")
     box(-12.0, -1.9, 0.18, 0.35, 0.25, 0.2, "93857a")
-    person(-12.9, -1.8, 0.02, "3f6fa8", sit=True, rot=-math.pi / 2, s=0.95)
-    person(-10.8, -1.6, 0.02, "ecc09a", sit=True, rot=math.pi / 2, s=0.95)
-    person(-10.4, 1.1, 0.16, "4f7f96", sit=True, rot=math.pi)
-    person(-13.5, 1.1, 0.16, "c98f86", sit=True, rot=math.pi)
-    person(-12.9, 1.1, 0.16, "5f9c8c", sit=True, rot=math.pi)
-    a, b = person(-16.0, -1.9, 0.13, "d98f6c", rot=-math.pi / 2, s=0.75), person(-13.9, -1.9, 0.13, "4c93b4", rot=math.pi / 2, s=0.75)
+    for i, (x, y, z, c, a) in enumerate(
+        (
+            (-12.9, -1.8, -0.1, "3f6fa8", -math.pi / 2),
+            (-10.8, -1.6, -0.1, "ecc09a", math.pi / 2),
+            (-10.4, 1.1, 0.16, "4f7f96", math.pi),
+            (-13.5, 1.1, 0.16, "c98f86", math.pi),
+            (-12.9, 1.1, 0.16, "5f9c8c", math.pi),
+        )
+    ):
+        rest(person(x, y, z, c, sit=True, rot=a), i * 0.23)
+    a = person(-16.0, -1.9, 0.13, "d98f6c", rot=-math.pi / 2, s=0.85)
+    b = person(-13.9, -1.9, 0.13, "4c93b4", rot=math.pi / 2, s=0.85)
     f = ball(0, 0, 0, 0.13, "fbfbf4", 2)
 
     def kick(t):
         p = t / N * 2 % 1
         q = p * 2 if p < 0.5 else 2 - 2 * p
         f.location = (-15.7 + 1.5 * q, -1.9, 0.28 + 0.8 * math.sin(math.pi * q))
-        a.location.z = 0.13 + (0.1 if q < 0.1 else 0)
-        b.location.z = 0.13 + (0.1 if q > 0.9 else 0)
+        for e, near, late in ((a, 1 - q, 0), (b, q, 0.5)):
+            stride(e, math.tau * (t / N * 6 + late), 0.7)
+            if near > 0.8:
+                bend(e, thigh_r=1.3 * (near - 0.8) / 0.2, knee_r=-0.1)
 
     ANIM.append(kick)
+    runner = person(0, 0, 0.13, "a8474a", s=0.85, look=3)
+    ring = [(-9.6 + 1.15 * math.cos(k * math.tau / 10), -2.7 + 0.75 * math.sin(k * math.tau / 10)) for k in range(10)]
+    stroll(runner, ring, power=1.5)
     g = dog(-7.9, -0.6, 0.6, "ab8580")
-    dog(3.0, -0.75, -0.3, "e4e9e6")
-    ANIM.append(
-        lambda t: setattr(
-            g,
-            "location",
-            (
-                -7.9 + 0.5 * math.sin(math.tau * t / N),
-                -0.6 + 0.3 * math.cos(math.tau * t / N),
-                0.13 + 0.05 * abs(math.sin(math.tau * t / N * 6)),
-            ),
-        )
-    )
+
+    def chase(t):  # the dog keeps a third of a lap behind the child
+        x, y, a = along_path(ring + ring[:1], t / N - 0.3)
+        g.location, g.rotation_euler.z = (x, y, 0.13 + 0.12 * abs(swing(t, 6))), a + math.pi / 2
+        g.rotation_euler.y = 0.18 * swing(t, 12)
+
+    ANIM.append(chase)
     for i in range(5):  # egrets over the river
         e = bpy.data.objects.new("eg", None)
         S.collection.objects.link(e)
@@ -869,61 +1152,72 @@ def build():
     otter(-1.6, -8.8, -0.8)
     board(0.9, -8.5)
     paraw(2.4, -13.4, -0.86)
-    paraw(0, -26.5, -0.86, sail=(-25.5, -3.5))
-    truck(-3.5, 4.6, math.pi / 2)
-    j = jeepney()
+    paraw(0, -18.5, -0.86, sail=(-17.5, 5.5))
+    truck(-1.95, 1.9, math.pi / 2)
 
-    # GitHub starts every GIF at its own moment, so nothing that moves may cross a tile edge.
-    # The jeepney waits at its stop with the engine running; the travelling is done on the river.
-    def idle(t):
-        j.location = (8.7, -3.6, 0.03 * (t % 2))
-        j.rotation_euler.x = 0.012 * math.sin(math.tau * t / N * 6)
+    # three jeepneys share the route: each loop they roll on one place and pause, one of them at the stop
+    def ride():
+        e = joint(0, 0, 0, None)
+        j = jeepney()
+        j.parent = e
+        j.rotation_euler.z = math.pi / 2
+        for x in (-1.6, -0.9, -0.2):
+            soft(ball(x, -0.45, 1.2, 0.17, HAIRS[int(x * 10) % 4], 2, parent=j))
+        return e
 
-    ANIM.append(idle)
-    caller = person(10.5, -5.0, 0.12, "4c93b4", rot=math.pi)
-    ANIM.append(lambda t: setattr(caller.location, "z", 0.12 + 0.22 * abs(math.sin(math.tau * t / N * 3))))
-    for x, c in ((11.1, "c98f86"), (11.6, "5f9c8c")):
-        person(x, -5.0, 0.12, c, rot=math.pi)
+    def rumble(e, t, u, i):
+        j = e.children[0]
+        j.location.z = 0.03 * (t % 2)
+        j.rotation_euler.y = 0.02 * swing(t, 3)
 
-    # street life
-    people = [
-        (-0.5, -0.5, "c98f86", 2.3, None),
-        (2.2, -0.6, "5f9c8c", 1.2, None),
-        (8.9, -0.5, "e4e9e6", -1.4, "4f8f97"),
-        (11.2, -0.65, "3f6fa8", 1.5, None),
-        (-0.6, 5.4, "d3b48f", 0, None),
-        (-0.5, 9.6, "5a6f9a", 3.1, "d98a6a"),
-        (-5.0, 3.2, "8fa3ab", -1.2, None),
-        (-7.6, 1.6, "c98f86", 0.5, None),
-        (-7.4, 5.2, "4f7f96", 2.9, None),
-        (1.0, -5.3, "d98a6a", 0.4, None),
-        (1.5, -5.25, "3f6fa8", -0.4, None),
-        (9.6, -5.4, "5f9c8c", 3.1, None),
-        (-8.6, 2.6, "e4e9e6", 0, None),
-    ]
-    for x, y, c, r, u in people:
-        person(x, y, 0.12, c, rot=r, umb=u)
-    x0 = C + 1.55 * 2
-    person(x0 + 0.0, -1.55, 0.12, "4f7f96", sit=True, rot=-math.pi / 2)
-    person(x0 + 2.5, -1.55, 0.12, "c98f86", sit=True, rot=math.pi / 2)
-    person(x0 + 1.25, -0.5, 0.12, "3f8f86", rot=math.pi)
-    walkers = [
-        (person(0, 0, 0.12, "d3b48f", rot=-math.pi / 2), 3.0, 1.0, -5.0),
-        (person(0, 0, 0.12, "6f7fa8", rot=math.pi / 2), 12.0, -1.0, -5.9),
-    ]
-    for w, sx, dr, yy in walkers:
-        ANIM.append(
-            lambda t, w=w, sx=sx, dr=dr, yy=yy: setattr(
-                w, "location", (sx + dr * 0.5 * math.sin(math.tau * t / N), yy, 0.12 + 0.03 * abs(math.sin(math.tau * t / N * 8)))
-            )
+    parade(ride, [(-3.75, 24), (-3.75, -3.75), (29.4, -3.75)], 3, pause=0.26, at=0.29, pose=rumble)
+    hail(person(10.4, -5.0, 0.12, "4c93b4", rot=math.pi * 0.35))
+    chat(person(11.1, -5.0, 0.12, "c98f86", rot=-math.pi / 2), 0.1)
+
+    # joggers and cyclists along the river
+    def jogger():
+        return person(0, 0, 0.12, "c9665f", "2c3b4a", s=1.05, look=2, skin="c98f6b", hair="2a232e")
+
+    parade(jogger, [(-24, -5.95), (24, -5.95)], 3, z=0.12, pose=lambda e, t, u, i: stride(e, math.tau * t / N * 9, 1.5))
+    parade(bicycle, [(26, -2.0), (-2.85, -2.0), (-2.85, 26)], 2, at=0.12, pose=pedal)
+
+    # shopping under the arcade
+    shopper([(3.2, 0.7), (3.2, -0.6), (8.0, -0.6), (8.0, 0.7)], top="c98f86", look=1)
+    shopper([(12.4, 0.0), (12.0, -0.7), (6.4, -0.75), (6.4, 0.7)], top="3f6fa8", look=0)
+    shopper([(0.7, 9.4), (-0.6, 9.4), (-0.6, 4.2), (0.7, 4.2)], top="d3b48f", look=3)
+    stroll(person(0, 0, 0.12, "8fa3ab", umb="d98a6a", look=1), [(-7.9, 3.4), (-7.9, 0.4), (-7.3, 0.4), (-7.3, 3.4)])
+    stroll(person(0, 0, 0.12, "4f7f96", look=0), [(-5.1, 5.0), (-5.1, 8.0), (-5.5, 8.0), (-5.5, 5.0)])
+    # neighbours on the balconies
+    for i, (x, y, z, c, a, act) in enumerate(
+        (
+            (4.05, 0.3, 2.38, "ecc09a", math.pi, hail),
+            (7.1, 0.3, 2.38, "5f9c8c", math.pi, chat),
+            (0.3, 7.1, 4.28, "4c93b4", math.pi / 2, hail),
         )
+    ):
+        act(person(x, y, z, c, rot=a), i * 0.19)
+    # talk by the water
+    for i, (x, y, c, a) in enumerate(
+        (
+            (1.0, -5.3, "d98a6a", -math.pi / 2),
+            (1.6, -5.3, "3f6fa8", math.pi / 2),
+            (-0.7, -0.6, "c98f86", math.pi * 0.75),
+        )
+    ):
+        chat(person(x, y, 0.12, c, rot=a), i * 0.5 + i * 0.07)
+    for x, y, late in ((-5.2, -11.6, 0.1), (7.6, -9.4, 0.6)):
+        fish(x, y, late)
+    x0 = C + 1.55 * 2
+    rest(person(x0 + 0.0, -1.55, 0.12, "4f7f96", sit=True, rot=-math.pi / 2), 0.2)
+    rest(person(x0 + 2.5, -1.55, 0.12, "c98f86", sit=True, rot=math.pi / 2), 0.7)
+    chat(person(x0 + 1.25, -0.5, 0.12, "3f8f86", rot=math.pi), 0.4)
     for x, y, c in ((-5.1, -2.2, "5fa3a0"), (12.4, -5.2, "c98f86")):  # vendor carts with umbrellas
         box(x, y, 0.45, 1.0, 0.6, 0.45, "e4e9e6")
         box(x - 0.02, y - 0.02, 0.7, 1.04, 0.64, 0.1, c)
         [cyl(x + a, y + 0.02, 0.3, 0.16, 0.16, 0.04, "2c333b", 10) for a in (0.2, 0.8)]
         cyl(x + 0.5, y + 0.3, 0.9, 0.025, 0.025, 1.0, "3a4a54", 5)
         cyl(x + 0.5, y + 0.3, 1.75, 0.9, 0.04, 0.38, c, 8)
-        person(x + 0.5, y + 0.95, 0.12, "8fa3ab", rot=math.pi)
+        chat(person(x + 0.5, y + 0.95, 0.12, "8fa3ab", rot=math.pi), 0.3)
     for i in range(9):
         o = box(0.25 + 0, 6 + i * 0.5, 7.4, 0.02, 0.34, 0.4, ("e4e9e6", "6f96a5", "c98f86")[i % 3])
         ANIM.append(lambda t, o=o, i=i: setattr(o.rotation_euler, "y", 0.25 * math.sin(math.tau * t / N * 2 + i)))
@@ -966,6 +1260,7 @@ def setup():
     r = S.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = RX, RY, 100
     r.film_transparent = False
+    r.dither_intensity = 0
     r.image_settings.file_format = "PNG"
     r.use_persistent_data = True
     S.view_settings.view_transform = "Standard"
