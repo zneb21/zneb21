@@ -562,7 +562,9 @@ def contributions(days, t, phone=False):
         cx = round(m - 12 + pitch * (i + 0.5))
         if floors[i]:
             y = building(frame, cx, ground, half, floors[i], storey, i % len(LOOKS), i, t, floors[i] == most)
-            number(frame, cx, y - 26, f"{sum(count for _, count in month):,}", INK)
+            made = sum(count for _, count in month)
+            label = f"{made // 100 / 10:g}k" if phone and made > 999 else f"{made:,}"  # phones have no room for four digits
+            number(frame, cx, y - 26, label, INK)
         else:  # a quiet month is an empty lot with a tree
             for dy in range(-half // 2, half // 2 + 1):
                 w = half - 2 * abs(dy)
