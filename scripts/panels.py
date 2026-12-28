@@ -194,7 +194,7 @@ GLYPHS = {
     }.items()
 }
 LILIES = ((12, 6, "65a07a", "8fbd92"), (17, 9, "65a07a", "8fbd92"), (22, 11, "8fbd92", "bcd6ae"), (27, 14, "8fbd92", "bcd6ae"))
-STREET = {"street": (0, 0, 1280, 1240), "street-phone": (240, 60, 1280, 1240)}
+STREET = {"street": (0, 0, 1280, 1240), "street-phone": (90, 0, 1280, 1240)}
 
 
 def load_street(path):
@@ -259,7 +259,7 @@ def street(base, days, t, phone=False):
     water, wall = zone == WATER, zone == WALL
     total, streak = sum(days.values()), longest_streak(days)
     if phone:
-        size, middle = 6, 760
+        size, middle = 6, 685
         words = (f"{total:,} CONTRIBUTIONS", f"{streak} DAY STREAK")
     else:
         size, middle = 5, 660
