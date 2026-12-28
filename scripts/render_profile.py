@@ -4,7 +4,6 @@ python scripts/render_profile.py            fetch contributions, then paint
 python scripts/render_profile.py --offline  paint from data/contributions.json
 """
 
-import collections
 import json
 import os
 import sys
@@ -35,29 +34,11 @@ def api(path, payload=None):
     return body
 
 
-def automated_commits():
-    """Refresh commits the old workflow made under the profile owner's name, by day."""
-    found, page = collections.Counter(), 1
-    while True:
-        commits = api(f"repos/{USER}/{USER}/commits?per_page=100&page={page}")
-        for item in commits:
-            by_owner = (item.get("author") or {}).get("login") == USER
-            if by_owner and "refresh contribution" in item["commit"]["message"].lower():
-                found[item["commit"]["author"]["date"][:10]] += 1
-        if len(commits) < 100:
-            return found
-        page += 1
-
-
 def fetch():
     query = "query($login:String!){user(login:$login){contributionsCollection{contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}"
     user = api("graphql", {"query": query, "variables": {"login": USER}})["data"]["user"]
     weeks = user["contributionsCollection"]["contributionCalendar"]["weeks"]
-    days = {day["date"]: day["contributionCount"] for week in weeks for day in week["contributionDays"]}
-    for date, count in automated_commits().items():
-        if date in days:
-            days[date] = max(0, days[date] - count)
-    return days
+    return {day["date"]: day["contributionCount"] for week in weeks for day in week["contributionDays"]}
 
 
 def main():
