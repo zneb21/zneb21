@@ -1,45 +1,37 @@
-<div align="center">
-
-<h3><code>zneb21@github ~ $ ./contributions.sh</code></h3>
-<img src="./contrib-heatmap.svg?v=52179664359-1" width="860" alt="Zneb's GitHub contribution graph — auto-refreshed every six hours" />
-
-<br><br>
-
-<h3><code>zneb21@github ~ $ whoami</code></h3>
-
-<table>
-<tr>
-<td valign="top"><img src="./zneb-ascii.svg" width="420" alt="Zneb Delariman — ASCII portrait" /></td>
-<td valign="top"><img src="./stats.svg?v=52179664359-1" width="420" alt="Zneb's GitHub streak and contribution stats — auto-refreshed every six hours" /></td>
-</tr>
-</table>
-
-<br><br>
-
-<h3><code>zneb21@github ~ $ stack --list</code></h3>
-
 <p>
-  <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" alt="HTML5">
-  <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" alt="CSS3">
-  <img src="https://img.shields.io/badge/C++-00599C?style=flat-square&logo=cplusplus&logoColor=white" alt="C++">
-  <img src="https://img.shields.io/badge/Java-ED8B00?style=flat-square&logo=openjdk&logoColor=white" alt="Java">
-  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=111111" alt="JavaScript">
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
+<a href="https://github.com/zneb21"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/whoami-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/whoami.png"><source media="(max-width: 767px)" srcset="./assets/page/whoami-phone.gif"><img src="./assets/page/whoami.gif" width="100%" align="top" alt="Zneb Delariman. I study computer science at West Visayas State University. I build useful software, explore data and learn in public. Full-stack web, data science, machine learning."></picture></a>
 </p>
 
-<h3><code>zneb21@github ~ $ ./links.sh</code></h3>
+<p>
+<a href="https://github.com/zneb21?tab=repositories"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/street-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/street.png"><source media="(max-width: 767px)" srcset="./assets/page/street-phone.gif"><img src="./assets/page/street.gif" width="100%" align="top" alt="A riverside street in Iloilo at midday. Jeepneys stop for passengers, joggers pass, children play in the plaza, and ZNEB is painted on the roof of the corner building. The quay wall shows my contributions this year and best streak, and each lily pad on the river is a day I contributed."></picture></a>
+</p>
 
-<p><b>Full-Stack Web Developer · Data Scientist · ML Engineer</b></p>
+<h3><picture><source media="(max-width: 767px)" srcset="./assets/page/sign-contributions-phone.png"><img src="./assets/page/sign-contributions.png" width="100%" align="top" alt="Contributions"></picture></h3>
 
-[![GitHub](https://img.shields.io/badge/GitHub-zneb21-0d1117?style=for-the-badge&logo=github&logoColor=white)](https://github.com/zneb21)
-[![Facebook](https://img.shields.io/badge/Facebook-zneb.delariman-1877F2?style=for-the-badge&logo=facebook&logoColor=white)](https://www.facebook.com/zneb.delariman/)
-[![Instagram](https://img.shields.io/badge/Instagram-nebnebz-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://instagram.com/nebnebz)
-[![Email](https://img.shields.io/badge/Email-contact-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:znebdelariman@gmail.com)
+<p>
+<a href="https://github.com/zneb21"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/contributions-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/contributions.png"><source media="(max-width: 767px)" srcset="./assets/page/contributions-phone.gif"><img src="./assets/page/contributions.gif" width="100%" align="top" alt="My contributions in the last year as a street of buildings. Each building is a month and each floor is a day I contributed. Below is my contribution graph, with a lily pad for each active day."></picture></a>
+</p>
 
-<br>
+<h3><picture><source media="(max-width: 767px)" srcset="./assets/page/sign-projects-phone.png"><img src="./assets/page/sign-projects.png" width="100%" align="top" alt="Projects"></picture></h3>
 
-<p>Building useful software, exploring data, and learning in public.</p>
+<p>
+<a href="https://zneb21.github.io/claynotes/"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/claynotes-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/claynotes.png"><source media="(max-width: 767px)" srcset="./assets/page/claynotes-phone.gif"><img src="./assets/page/claynotes.gif" width="100%" align="top" alt="Claynotes turns your own files into notes, quizzes and flashcards. Open Claynotes."></picture></a><a href="https://zneb21.github.io/cafe_pos/"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/cafe-nahum-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/cafe-nahum.png"><source media="(max-width: 767px)" srcset="./assets/page/cafe-nahum-phone.gif"><img src="./assets/page/cafe-nahum.gif" width="100%" align="top" alt="Café Nahum POS is a register for one tablet, bad internet and handwritten receipts. Open the register."></picture></a>
+</p>
 
-</div>
+<h3><picture><source media="(max-width: 767px)" srcset="./assets/page/sign-team-phone.png"><img src="./assets/page/sign-team.png" width="100%" align="top" alt="Built with friends"></picture></h3>
+
+<p>
+<a href="https://github.com/Mist10148/ShuttleSense"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/shuttlesense-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/shuttlesense.png"><source media="(max-width: 767px)" srcset="./assets/page/shuttlesense-phone.gif"><img src="./assets/page/shuttlesense.gif" width="50%" align="top" alt="ShuttleSense watches badminton videos and tells players what to fix."></picture></a><a href="https://github.com/joshuavillamora/ResQ"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/resq-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/resq.png"><source media="(max-width: 767px)" srcset="./assets/page/resq-phone.gif"><img src="./assets/page/resq.gif" width="50%" align="top" alt="ResQ lets you report an emergency by tapping icons."></picture></a><a href="https://github.com/Mist10148/Lugarithm"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/lugarithm-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/lugarithm.png"><source media="(max-width: 767px)" srcset="./assets/page/lugarithm-phone.gif"><img src="./assets/page/lugarithm.gif" width="50%" align="top" alt="Lugarithm is a jeepney road trip that teaches you to code."></picture></a><a href="https://github.com/Mist10148/ProcureChain"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/procurechain-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/procurechain.png"><source media="(max-width: 767px)" srcset="./assets/page/procurechain-phone.gif"><img src="./assets/page/procurechain.gif" width="50%" align="top" alt="ProcureChain tracks town budgets and flags tampered documents."></picture></a>
+</p>
+
+<h3><picture><source media="(max-width: 767px)" srcset="./assets/page/sign-stack-phone.png"><img src="./assets/page/sign-stack.png" width="100%" align="top" alt="What I use"></picture></h3>
+
+<p>
+<a href="https://github.com/zneb21?tab=repositories"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/stack-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/stack.png"><source media="(max-width: 767px)" srcset="./assets/page/stack-phone.gif"><img src="./assets/page/stack.gif" width="100%" align="top" alt="A jeepney with my languages painted on its side: HTML, CSS, JavaScript, TypeScript, Python, NumPy, Java and C++."></picture></a>
+</p>
+
+<h3><picture><source media="(max-width: 767px)" srcset="./assets/page/sign-links-phone.png"><img src="./assets/page/sign-links.png" width="100%" align="top" alt="Say hello"></picture></h3>
+
+<p>
+<a href="mailto:znebdelariman@gmail.com"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/email-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/email.png"><source media="(max-width: 767px)" srcset="./assets/page/email-phone.gif"><img src="./assets/page/email.gif" width="33.3333%" align="top" alt="Gmail: znebdelariman@gmail.com"></picture></a><a href="https://instagram.com/nebnebz"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/instagram-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/instagram.png"><source media="(max-width: 767px)" srcset="./assets/page/instagram-phone.gif"><img src="./assets/page/instagram.gif" width="33.3333%" align="top" alt="Instagram: @nebnebz"></picture></a><a href="https://www.facebook.com/zneb.delariman/"><picture><source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="./assets/page/facebook-phone.png"><source media="(prefers-reduced-motion: reduce)" srcset="./assets/page/facebook.png"><source media="(max-width: 767px)" srcset="./assets/page/facebook-phone.gif"><img src="./assets/page/facebook.gif" width="33.3333%" align="top" alt="Facebook: zneb.delariman"></picture></a>
+</p>

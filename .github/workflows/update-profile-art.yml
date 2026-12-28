@@ -1,11 +1,10 @@
 name: Update profile art
 
-# Refreshes the contribution graph + stats card SVGs from real GitHub data.
-# Runs every six hours, whenever you push to main, or on-demand.
+# Repaints the contributions street every six hours, on every push to main, or on demand.
 
 "on":
   schedule:
-    - cron: "17 */6 * * *"   # every six hours at :17 UTC
+    - cron: "17 */6 * * *"
   workflow_dispatch: {}
   push:
     branches: [main]
@@ -13,60 +12,34 @@ name: Update profile art
 permissions:
   contents: write
 
+concurrency:
+  group: profile-art
+
 jobs:
-  heatmap:
+  paint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
+          python-version: "3.14"
 
-      - name: Install dependencies
-        run: pip install -r scripts/requirements.txt
+      - run: pip install -r scripts/requirements.txt
 
-      - name: Fetch real contribution data
+      - name: Paint contributions
         env:
           GH_PROFILE_USER: zneb21
-          # Add PROFILE_GITHUB_TOKEN as a repository secret for private contributions.
-          # The built-in token remains a safe public-only fallback.
+          # Optional secret for private contributions. The built-in token sees public ones.
           GH_PROFILE_TOKEN: ${{ secrets.PROFILE_GITHUB_TOKEN || github.token }}
-        run: python scripts/fetch_contributions.py
+        run: python scripts/render_profile.py
 
-      - name: Render animated contribution graph SVG
-        run: python scripts/generate_streak_svg.py zneb21 contrib-heatmap.svg
-
-      - name: Render streak / numbers card
-        run: python scripts/render_stats_svg.py
-
-      - name: Bust GitHub README image cache
-        env:
-          PROFILE_ART_VERSION: ${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Commit changes
         run: |
-          python - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-
-          path = Path("README.md")
-          text = path.read_text(encoding="utf-8")
-          version = os.environ["PROFILE_ART_VERSION"]
-          text = re.sub(
-              r"(contrib-heatmap\.svg\?v=)[^\"]+",
-              rf"\g<1>{version}",
-              text,
-          )
-          text = re.sub(
-              r"(stats\.svg\?v=)[^\"]+",
-              rf"\g<1>{version}",
-              text,
-          )
-          path.write_text(text, encoding="utf-8", newline="\n")
-          PY
-
-      - name: Commit updated art
-        uses: stefanzweifel/git-auto-commit-action@v5
-        with:
-          commit_message: "chore(profile): refresh contribution graphics [skip ci]"
-          file_pattern: "README.md data/contributions.json contrib-heatmap.svg stats.svg"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/page data/contributions.json
+          git diff --cached --quiet && exit 0
+          git commit -m "chore(profile): repaint contributions"
+          git push
