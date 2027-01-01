@@ -1,6 +1,8 @@
 name: Update profile art
 
-# Repaints the contributions street every six hours, on every push to main, or on demand.
+# Repaints the contributions street on a schedule, on every push to main, or on demand.
+# The schedule asks for every six hours, but GitHub often delays or skips runs, so expect about two a day.
+# Nothing is committed when the numbers have not changed.
 
 "on":
   schedule:
